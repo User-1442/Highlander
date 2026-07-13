@@ -1,3 +1,8 @@
+v Alpha 1.4.1
+=============
+- Added FBX support and implementation in TBSS
+- Other minor bug fixes such as you not being able to change object base color
+
 v Alpha 1.4_P1
 =============
 - Added a warning safeguard for loading objects without any materials in the project
