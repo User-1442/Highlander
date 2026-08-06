@@ -1,3 +1,18 @@
+v Alpha 1.5
+=============
+- Added Multithreading
+- Added Static Animation Support
+- Added Dynamic BVH tree support
+- Added Keyframes
+- Added animation manager
+- Added TBSS 1.3 to support static animation
+- Added GUI to bottom window
+- Added linear keyframes for rigid fast animation
+- Added smooth keyframes for smoother cleaner animation
+- Added global safety to prevent data races
+- Moved camera input logic to second thread
+- Moved collision detection to second thread
+
 v Alpha 1.4.1
 =============
 - Added FBX support and implementation in TBSS
