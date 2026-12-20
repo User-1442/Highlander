@@ -8,7 +8,7 @@ This tutorial only applies to Highlander Alpha 1.4 and later due to the UI being
 
 Here are the steps to get started!
 
-1: Open the executable (obviously)
+1: Open the executable (obviously)<br>
 2: Click the = symbol on your keyboard to lock/unlock your mouse
 3: Click a project if you have one (if not click new project)
 4: To add an object, go to Add or Import in the top bar and navigate to the Import OBJ or OBJ button.
