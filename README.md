@@ -51,6 +51,6 @@ sudo apt update && sudo apt install libassimp5<br>
 If that doesn't work, idk do something it's in alpha it's probably going to break<br>
 
 ## Other Unsupported Operating Systems
-Currently there is no port for Highlander on arch linux.<br>
+Currently there is no port for Highlander on arch linux or any systems that are not based on debian linux or windows 10/11.<br>
 <br><br>
 You can compile the file on your own with the source code above for other operating systems that are not supported officially yet!<br>
