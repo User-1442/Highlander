@@ -44,9 +44,13 @@ This applies to anything Alpha 1.3 and up!<br>
 3: Click Stop Playing in the same menu if you want to stop playing<br>
 <br><br>
 ## Installing on Debian Linux
-<br><br>
 If you are on debian, it won't work without the assimp library. You can install it with the following commands:<br>
 <br><br>
 sudo apt update && sudo apt install libassimp5<br>
 <br><br>
 If that doesn't work, idk do something it's in alpha it's probably going to break<br>
+
+## Other Unsupported Operating Systems
+Currently there is no port for Highlander on arch linux.<br>
+<br><br>
+You can compile the file on your own with the source code above for other operating systems that are not supported officially yet!<br>
