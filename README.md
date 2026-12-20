@@ -13,7 +13,7 @@ Here are the steps to get started and making your first object!
 3: Click a project if you have one (if not click new project)<br>
 4: To add an object, go to Add or Import in the top bar and navigate to the Import OBJ or OBJ button.<br>
 5: Find your OBJ in the file browser. You won't see it at first because there's no materials loaded!<br>
-6: Find a material (a set of a diffuse, normal (GL), and ARM texture<br>
+6: Find a material (a set of a diffuse, normal (GL), and ARM texture)<br>
 7: Import the images for each material<br>
 8: go to the Object list on the left and click on your object<br>
 9: Go to the Materials Dropdown menu and click the material you just made.<br>
