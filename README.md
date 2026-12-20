@@ -6,7 +6,7 @@ It's currently in Alpha so some features will be confusing/broken. Hope you have
 ## How To Use
 This tutorial only applies to Highlander Alpha 1.4 and later due to the UI being different.
 <br><br>
-Here are the steps to get started!
+Here are the steps to get started and making your first object!
 <br><br>
 1: Open the executable (obviously)<br>
 2: Click the = symbol on your keyboard to lock/unlock your mouse<br>
@@ -18,7 +18,7 @@ Here are the steps to get started!
 8: go to the Object list on the left and click on your object<br>
 9: Go to the Materials Dropdown menu and click the material you just made.<br>
 10: You won't see the object because there's no light!<br>
-11: Go to the dropdown just above the object properties that says Select Item type. This is where you can manually add an OBJ (which will be deprecated soon) and where you can add lights!<br>
+11: Go to the dropdown just above the object properties that says Select Item type. This is where you can manually add an OBJ or FBX object and where you can add lights!<br>
 12: After clicking the dropdown select Lights and then Add Point Light. Don't worry it'll be simpler in future updates.<br>
 13: Modify the light in the light menu so that you can see your object clearly<br>
 14: Congrats! You made your first object in Highlander! If you can't see it, move with WASD or look around to find it.<br>
