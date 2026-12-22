@@ -25,13 +25,13 @@ struct Object {
     std::vector<glm::vec3> normals;
     std::vector<unsigned int> indices;
     std::vector<glm::vec3> objtangents;
-    glm::vec3 color;
+    glm::vec3 color = glm::vec3(1.0f);
     glm::vec3 rotation = glm::vec3(0.0f);
     glm::vec3 scale = glm::vec3(1.0f);
 
-    GLuint diffuseMap;
-    GLuint normalMap;
-    GLuint armMap;
+    uint32_t diffuseMap;
+    uint32_t normalMap;
+    uint32_t armMap;
 
     char diffusepath[256] = "\0";
     char normalpath[256] = "\0";
@@ -39,9 +39,9 @@ struct Object {
 
     glm::vec3 position = glm::vec3(0.0f, 0.0f, 0.0f);
 
-    unsigned int vertexCount;
-    unsigned int id;
-    unsigned int materialid;
+    unsigned int vertexCount = 0;
+    unsigned int id = 0;
+    unsigned int materialid = 0;
 
     glm::vec3 colmincoords = glm::vec3(0.0f);
     glm::vec3 colmaxcoords = glm::vec3(0.0f);

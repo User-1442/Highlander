@@ -388,12 +388,12 @@ void GUI::Update(GLFWwindow* window, Camera& cam) {
                     loadOBJ = true;
                     Filething.Open();
                 }
-                /*if (ImGui::Button("FBX File")) {
+                if (ImGui::Button("FBX File")) {
                     loadFBX = true;
                     std::cout << "LoadFBX == true\n";
                     Filething.SetTypeFilters({".fbx"});
                     Filething.Open();
-                }*/
+                }
                 ImGui::Text("More File Formats Coming Soon!");
                 ImGui::EndMenu();
             }
@@ -551,8 +551,6 @@ void GUI::Update(GLFWwindow* window, Camera& cam) {
     if (ImGui::Begin("Editor")) {
         if (ImGui::BeginTabBar("Editor")) {
             if (ImGui::BeginTabItem("Objects")) {
-                ImGui::Text("New");
-                ImGui::InputText("Add New Obj", objfile, 256);
                 const char* combo_id = "AddCombo";
                 static const char* preview = "Add";
                 ImGui::Text("Object Properties");
@@ -617,9 +615,13 @@ void GUI::Update(GLFWwindow* window, Camera& cam) {
                     ImGui::DragFloat3("Position", &activeobj.position.x, 0.1f);
                     ImGui::DragFloat3("Rotation", &activeobj.rotation.x, 0.1f);
                     ImGui::DragFloat3("Scale", &activeobj.scale.x, 0.1f);
+
                     ImGui::Text("Color/Texture");
-                    ImGui::ColorEdit3("Base Color", &color.x);
-                    if (Materials.size() != 0) {
+                    ImGui::ColorEdit3("Base Color", &activeobj.color.x);
+                    if (!activeobj.materialid) {
+                        activeobj.materialid = 0;
+                    }
+                    if (Materials.size() != 0 && activeobj.materialid < Materials.size()) {
                         if (ImGui::BeginCombo("Material", Materials[activeobj.materialid].name.c_str())) {
                             for (int j = 0; j < Materials.size(); j++) {
                                 ImGui::PushID(j);
@@ -637,6 +639,7 @@ void GUI::Update(GLFWwindow* window, Camera& cam) {
                         ImGui::NewLine();
                         ImGui::TextColored(ImVec4(1.0f, 0.0f, 0.0f, 1.0f), " Looks like you haven't\n made materials yet!\n go to the material editor to\n change that!");
                         ImGui::NewLine();
+                        activeobj.materialid = 0;
                         //ooh colorful thanks google for telling me how to do that
                     }
                     if (ImGui::Button("Delete Object")) {
@@ -827,6 +830,7 @@ void GUI::Update(GLFWwindow* window, Camera& cam) {
             std::cout << "Attempting to load FBX File ";
             std::string path = Filething.GetSelected().string();
             fbxload(path.c_str());
+            filenames.push_back(path);
             loadFBX = false;
         }
         Filething.ClearSelected();

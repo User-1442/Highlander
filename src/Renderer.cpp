@@ -21,8 +21,9 @@
 #include "GUI.h"
 #include <vector>
 #include <cmath>
+
+
 #include "vulkan/vulkan.hpp"
-#include "vulkan/vulkan_raii.hpp"
 
 #ifndef GL_COMPRESSED_RGBA_S3TC_DXT1_EXT
 #define GL_COMPRESSED_RGBA_S3TC_DXT1_EXT 0x83F1
@@ -574,10 +575,12 @@ int LoadTextures(const char* Texturelocation, bool isSRGB) {
             return TextureID;
         } else {
             std::cout << "Super sorry bro but something brokie and the texture couldn't load. Bro WHO MADE THIS ENGINE?!?! \n";
+            std::cout << std::string("Failed to load File: ") << std::string(Texturelocation) << "\n" << std::endl;
             return 0;
         }
     } else {
         std::cout << "BRO that sucks really bro but sorry bro that image file isn't supported bro. Error: I lost count honestly so... Error your image didn't load I guess \n";
+        std::cout << std::string("Failed to load File: ") << std::string(Texturelocation) << "\n" << std::endl;
         return 0;
     }
 }
@@ -660,7 +663,7 @@ void RenderALL(GLuint width, GLuint height, Camera& cam) {
         glBindVertexArray(obj.VAO);
         if (obj.vertexCount > 0) {
             glBindBufferBase(GL_UNIFORM_BUFFER, 0, UBO);
-            glDrawElements(GL_TRIANGLES, obj.vertexCount, GL_UNSIGNED_INT, 0);
+            glDrawElements(GL_TRIANGLES, obj.indices.size(), GL_UNSIGNED_INT, 0);
         }
         mainloopnum++;
     }
@@ -843,16 +846,28 @@ void OpenGLLoop(GLFWwindow* window, GLuint width, GLuint height, Camera& cam) {
 BELOW IS THE CODE FOR THE HIGHLY EXPERIMENTAL VULKAN VERSION OF HIGHLANDER CALLED HIGHLANDER AERIAL
 */
 
-void createInstance() {
+void InitVulkan(GLFWwindow* window, int width, int height) { //There's really levels to ts
+    /*VkInstance Ariel;
 
-}
+    constexpr vk::ApplicationInfo ArielInfo{.pApplicationName = "Highlander T1",
+    .applicationVersion = VK_MAKE_VERSION(1, 0, 0),
+    .pEngineName = "Ariel",
+    .engineVersion = VK_MAKE_VERSION(1, 0, 0),
+    .apiVersion = vk::ApiVersion14
+    };
 
-void InitVulkan(GLFWwindow* window, int width, int height) {
+    vk::InstanceCreateInfo CreateAppInfo {
+        .pApplicationInfo = &ArielInfo
+    };
 
+    if (vkCreateInstance(&CreateAppInfo, nullptr, &Ariel) != VK_SUCCESS) {
+        std::cout << "Couldn't create vulkan instance";
+    }
+    vkDestroyInstance(Ariel, nullptr);
+    */
 }
 
 void Vulkancleanup() {
-
 }
 
 void VulkanLoop(GLFWwindow* window, int width, int height) {

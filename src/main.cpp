@@ -9,6 +9,7 @@
 #include <vector>
 #include "Saveman.h"
 #include "abstraction.h"
+#include "vkwinman.h"
 
 uint32_t width = 1920;
 uint32_t height = 1080;
@@ -19,7 +20,7 @@ int main() {
     winwidth = width;
     winheight = height;
     //Window CLASS
-    winman initwindow(width, height, "Alpha 1.4");
+    winman initwindow(width, height, "Alpha 1.4.1");
     GUI initgui;
     initwindow.Update();
     if (!gladLoadGL()) {
@@ -40,38 +41,47 @@ int main() {
             break;
         }
     }
-    width = winwidth;
-    height = winheight;
-    winman Window(width, height, "Alpha 1.4");
-    GUI gui;
-    Window.Update();
-    InitRenderer(Window.GetWindow(), width, height);
-    Camera cam(Window.GetWindow());
-    InitializeUniforms();
-    gui.Init(Window.GetWindow(), "#version 460");
-    if (lodproj == true) {
-        std::cout << "Loading: " << outprojectname << "\n" << std::endl;
-        LoadProject(outprojectname.c_str(), filenames, cam);
-    }
-    if (changesettings == true) {
-        Applysettings();
-    }
-
-    while (!Window.ShouldClose()) {
-        glfwPollEvents();
-        gui.StartFrame();
+    if (usevulkan == false) {
+        width = winwidth;
+        height = winheight;
+        winman Window(width, height, "Alpha 1.4.1");
+        GUI gui;
         Window.Update();
-        cam.Update(Window.GetWindow());
-        RenderLoop(Window.GetWindow(), width, height, cam);
-        gui.Update(Window.GetWindow(), cam);
-        gui.rout();
-        glfwSwapBuffers(Window.GetWindow());
-        if (GLFW_KEY_ESCAPE == GLFW_PRESS) {
-            break;
+        InitRenderer(Window.GetWindow(), width, height);
+        Camera cam(Window.GetWindow());
+        InitializeUniforms();
+        gui.Init(Window.GetWindow(), "#version 460");
+        if (lodproj == true) {
+            std::cout << "Loading: " << outprojectname << "\n" << std::endl;
+            LoadProject(outprojectname.c_str(), filenames, cam);
         }
+        if (changesettings == true) {
+            Applysettings();
+        }
+
+        while (!Window.ShouldClose()) {
+            glfwPollEvents();
+            gui.StartFrame();
+            Window.Update();
+            cam.Update(Window.GetWindow());
+            RenderLoop(Window.GetWindow(), width, height, cam);
+            gui.Update(Window.GetWindow(), cam);
+            gui.rout();
+            glfwSwapBuffers(Window.GetWindow());
+            if (GLFW_KEY_ESCAPE == GLFW_PRESS) {
+                break;
+            }
+        }
+        gui.Shutdown();
+    } else {
+        vkwinman vkWindow(800, 600, "Highlander Aries Test1");
+        vkWindow.Update();
+        while (!vkWindow.ShouldClose()) {
+            glfwPollEvents();
+        }
+        vkWindow.Cleanup();
     }
     std::cout << "Shutting Down";
-    gui.Shutdown();
     glfwTerminate();
     return 0;
 }

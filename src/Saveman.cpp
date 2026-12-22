@@ -57,7 +57,7 @@ int SaveProject(
 
     ofstream Project(std::string("./") + projectname + "/" + projectname + ".Highlander", std::ios::trunc);
 
-    Project << "Highlander TBSS 1.2\n";
+    Project << "Highlander TBSS 1.2.1\n";
 
     for (int i = 0; i < Materials.size(); i++) {
         std::cout << "Attempting to save: " << Materials[i].name << "\n" << std::endl;
@@ -103,45 +103,39 @@ int SaveProject(
             fs::copy(/*std::string(ogobjectpath)*/ogobjectpath.string(), std::string("./") + projectname + "/", fs::copy_options::overwrite_existing);
         }
         std::string newobjectpath = ogobjectpath.filename().string();
-        Project << "-Obj " + newobjectpath + "\n";
-        if (!obj.name.empty()) {
-            Project << std::string("-Oname " + obj.name + "\n");
+        if (obj.objtype == std::string("FBX")) { //as of Alpha 1.5, most code for FBX and OBJ Loading in the save script is the exact same. But for future compatability (animations etc) they will be made as seperate save file systems until they differentiate more.
+            Project << "-FBX " + newobjectpath + "\n";
+            if (!obj.name.empty()) {
+                Project << std::string("-Oname " + obj.name + "\n");
+            } else {
+                Project << std::string(std::string("-Oname ") + "Object[" + std::to_string(i) + "]\n");
+            }
+            Project << std::string("-Omatid ") + std::to_string(obj.materialid + 1) + "\n";
+            Project << std::string("-Oloc ") + std::to_string(obj.position.x) + " " + std::to_string(obj.position.y) + " " + std::to_string(obj.position.z) + "\n";
+            Project << std::string("-Orot ") + std::to_string(obj.rotation.x) + " " + std::to_string(obj.rotation.y) + " " + std::to_string(obj.rotation.z) + "\n";
+            Project << std::string("-Osca ") + std::to_string(obj.scale.x) + " " + std::to_string(obj.scale.y) + " " + std::to_string(obj.scale.z) + "\n";
+            if (obj.colmincoords != obj.colmaxcoords) {
+                Project << std::string("-Ocolmin ") + std::to_string(obj.colmincoords.x) + " " + std::to_string(obj.colmincoords.y) + " " + std::to_string(obj.colmincoords.z) + "\n";
+                Project << std::string("-Ocolmax ") + std::to_string(obj.colmaxcoords.x) + " " + std::to_string(obj.colmaxcoords.y) + " " + std::to_string(obj.colmaxcoords.z) + "\n";
+                Project << std::string("-Ocolen ") + std::to_string(obj.collision) + "\n";
+            }
         } else {
-            Project << std::string(std::string("-Oname ") + "Object[" + std::to_string(i) + "]\n");
-        }
-        Project << std::string("-Omatid ") + std::to_string(obj.materialid + 1) + "\n";
-        Project << std::string("-Ocol ") + std::to_string(obj.color.x) + " " + std::to_string(obj.color.y) + " " + std::to_string(obj.color.z) + "\n";
-        /*if (obj.diffusepath[0] != '\0') {
-            fs::path ogdiffusepath(obj.diffusepath);
-            if (fs::exists(std::string("./") + projectname + "/" + ogdiffusepath.filename().string()) == false) {
-                fs::copy(std::string(obj.diffusepath), std::string("./") + projectname + "/", fs::copy_options::overwrite_existing);
+            Project << "-Obj " + newobjectpath + "\n";
+            if (!obj.name.empty()) {
+                Project << std::string("-Oname " + obj.name + "\n");
+            } else {
+                Project << std::string(std::string("-Oname ") + "Object[" + std::to_string(i) + "]\n");
             }
-            std::string newdiffusepath = ogdiffusepath.filename().string();
-            Project << std::string("-Odif ") + newdiffusepath + "\n";
-        }
-        if (obj.normalpath[0] != '\0') {
-            fs::path ognormalpath(obj.normalpath);
-            std::string newnormalpath = ognormalpath.filename().string();
-            if (fs::exists(std::string("./") + projectname + "/" + ognormalpath.filename().string()) == false) {
-                fs::copy(std::string(obj.normalpath), std::string("./") + projectname + "/", fs::copy_options::overwrite_existing);
+            Project << std::string("-Omatid ") + std::to_string(obj.materialid + 1) + "\n";
+            Project << std::string("-Ocol ") + std::to_string(obj.color.x) + " " + std::to_string(obj.color.y) + " " + std::to_string(obj.color.z) + "\n";
+            Project << std::string("-Oloc ") + std::to_string(obj.position.x) + " " + std::to_string(obj.position.y) + " " + std::to_string(obj.position.z) + "\n";
+            Project << std::string("-Orot ") + std::to_string(obj.rotation.x) + " " + std::to_string(obj.rotation.y) + " " + std::to_string(obj.rotation.z) + "\n";
+            Project << std::string("-Osca ") + std::to_string(obj.scale.x) + " " + std::to_string(obj.scale.y) + " " + std::to_string(obj.scale.z) + "\n";
+            if (obj.colmincoords != obj.colmaxcoords) {
+                Project << std::string("-Ocolmin ") + std::to_string(obj.colmincoords.x) + " " + std::to_string(obj.colmincoords.y) + " " + std::to_string(obj.colmincoords.z) + "\n";
+                Project << std::string("-Ocolmax ") + std::to_string(obj.colmaxcoords.x) + " " + std::to_string(obj.colmaxcoords.y) + " " + std::to_string(obj.colmaxcoords.z) + "\n";
+                Project << std::string("-Ocolen ") + std::to_string(obj.collision) + "\n";
             }
-            Project << std::string("-Onor ") + newnormalpath + "\n"; //OR NORRRRR
-        }
-        if (obj.armpath[0] != '\0') {
-            fs::path ogarmpath(obj.armpath);
-            std::string newarmpath = ogarmpath.filename().string();
-            if (fs::exists(std::string("./") + projectname + "/" + ogarmpath.filename().string()) == false) {
-                fs::copy(std::string(obj.armpath), std::string("./") + projectname + "/", fs::copy_options::overwrite_existing);
-            }
-            Project << std::string("-Oarm ") + newarmpath + "\n";
-        }*/
-        Project << std::string("-Oloc ") + std::to_string(obj.position.x) + " " + std::to_string(obj.position.y) + " " + std::to_string(obj.position.z) + "\n";
-        Project << std::string("-Orot ") + std::to_string(obj.rotation.x) + " " + std::to_string(obj.rotation.y) + " " + std::to_string(obj.rotation.z) + "\n";
-        Project << std::string("-Osca ") + std::to_string(obj.scale.x) + " " + std::to_string(obj.scale.y) + " " + std::to_string(obj.scale.z) + "\n";
-        if (obj.colmincoords != obj.colmaxcoords) {
-            Project << std::string("-Ocolmin ") + std::to_string(obj.colmincoords.x) + " " + std::to_string(obj.colmincoords.y) + " " + std::to_string(obj.colmincoords.z) + "\n";
-            Project << std::string("-Ocolmax ") + std::to_string(obj.colmaxcoords.x) + " " + std::to_string(obj.colmaxcoords.y) + " " + std::to_string(obj.colmaxcoords.z) + "\n";
-            Project << std::string("-Ocolen ") + std::to_string(obj.collision) + "\n";
         }
     }
 
@@ -222,6 +216,15 @@ int LoadProject(
                 savematerial.armMap = LoadTextures(materialocation, false);
                 memcpy(savematerial.armpath, materialocation, sizeof(savematerial.armpath));
                 Materials.push_back(savematerial);
+            }
+            if (prefix == "-FBX") {
+                printf("Loading FBX File: ");
+                std::string fbxfile;
+                ss >> fbxfile;
+                fbxfile = std::string("./") + projectname + "/" + fbxfile;
+                printf(fbxfile.c_str());
+                printf("\n");
+                fbxload(fbxfile.c_str());
             }
             if (prefix == "-Obj") {
                 Object Newobj;
