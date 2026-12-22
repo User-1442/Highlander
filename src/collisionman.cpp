@@ -37,8 +37,15 @@ void playercolcalc() {
 }
 
 void AABB(Object& obj) {
+    Modelparser();
+    std::cout << "STARTING AABB" << std::endl;
+    if (obj.vertices.size() == 0) {
+        std::cout << "ERROR: NO VERTICES\n";
+        return;
+    }
     glm::vec3 prevmincoords = obj.vertices[0];
     glm::vec3 prevmaxcoords = obj.vertices[0];
+    std::cout << "STARTING MAIN LOOP\n" << std::endl;
     for (int i = 0; i < obj.vertices.size(); i++) {
         glm::vec3 currentcoords = glm::vec3(Models[obj.id] * glm::vec4(obj.vertices[i], 1.0f));
         prevmincoords.x = std::min(prevmincoords.x, currentcoords.x);

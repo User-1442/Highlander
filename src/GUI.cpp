@@ -397,6 +397,14 @@ void GUI::Update(GLFWwindow* window, Camera& cam) {
                 ImGui::Text("More File Formats Coming Soon!");
                 ImGui::EndMenu();
             }
+            if (ImGui::BeginMenu("Light")) {
+                if (ImGui::Button("Add Point Light")) {
+                    Light newlight;
+                    newlight.name = "Light" + std::to_string(SceneLights.size());
+                    SceneLights.push_back(newlight);
+                }
+                ImGui::EndMenu();
+            }
             if (ImGui::Button("Material")) {
                 launchmaterialeditor = true;
                 //go to line 780 for implementation of material editor
@@ -547,53 +555,6 @@ void GUI::Update(GLFWwindow* window, Camera& cam) {
                 ImGui::InputText("Add New Obj", objfile, 256);
                 const char* combo_id = "AddCombo";
                 static const char* preview = "Add";
-                if (ImGui::BeginCombo("Add New...", "Select Item type"))
-                {
-                    if (ImGui::BeginCombo("Object", "Object")) {
-                        if (ImGui::Button("Add OBJ")) {
-                            positions.clear();
-                            indices.clear();
-                            uvs.clear();
-                            normals.clear();
-                            tangents.clear();
-
-                            Hmodel.name = "Object" + std::to_string(Objects.size());
-
-                            std::cout << "loading object vertices with objload" << std::endl;
-                            Hmodel.vertexCount = objload(objfile, positions, indices, uvs, normals, tangents);
-                            Hmodel.vertices = positions;
-                            Hmodel.indices = indices;
-                            Hmodel.objtangents = tangents;
-                            Hmodel.uvs = uvs;
-                            Hmodel.normals = normals;
-                            Hmodel.color = objectcolor;
-                            Hmodel.id = Objects.size();
-
-                            filenames.push_back(std::string(objfile));
-
-                            std::cout << "Loading Object with OBJ" << std::endl;
-                            CreateObjectWithOBJ(Hmodel);
-
-                            Objects.push_back(Hmodel);
-
-                            UpdateBuffers(Objects.back());
-                            AABB(Hmodel);
-                            std::cout << "Successfull! :D" << std::endl;
-                        }
-                        ImGui::EndCombo();
-                    }
-                    if (ImGui::BeginCombo("Light", "Light"))
-                    {
-                        if (ImGui::Button("Add Point Light")) {
-                            Light newlight;
-                            newlight.name = "Light" + std::to_string(SceneLights.size());
-                            SceneLights.push_back(newlight);
-                        }
-                        ImGui::EndCombo();
-                    }
-                    ImGui::EndCombo();
-                }
-                ImGui::Separator();
                 ImGui::Text("Object Properties");
                 for (int i = Objects.size() - 1; i > -1; i--) {
                     Object& obj = Objects[i];
@@ -658,23 +619,30 @@ void GUI::Update(GLFWwindow* window, Camera& cam) {
                     ImGui::DragFloat3("Scale", &activeobj.scale.x, 0.1f);
                     ImGui::Text("Color/Texture");
                     ImGui::ColorEdit3("Base Color", &color.x);
-                    if (ImGui::BeginCombo("Material", Materials[activeobj.materialid].name.c_str())) {
-                        for (int j = 0; j < Materials.size(); j++) {
-                            ImGui::PushID(j);
-                            if (ImGui::Selectable(Materials[j].name.c_str())) {
-                                activeobj.diffuseMap = Materials[j].diffuseMap;
-                                activeobj.normalMap = Materials[j].normalMap;
-                                activeobj.armMap = Materials[j].armMap;
-                                activeobj.materialid = Materials[j].id;
+                    if (Materials.size() != 0) {
+                        if (ImGui::BeginCombo("Material", Materials[activeobj.materialid].name.c_str())) {
+                            for (int j = 0; j < Materials.size(); j++) {
+                                ImGui::PushID(j);
+                                if (ImGui::Selectable(Materials[j].name.c_str())) {
+                                    activeobj.diffuseMap = Materials[j].diffuseMap;
+                                    activeobj.normalMap = Materials[j].normalMap;
+                                    activeobj.armMap = Materials[j].armMap;
+                                    activeobj.materialid = Materials[j].id;
+                                }
+                                ImGui::PopID();
                             }
-                            ImGui::PopID();
+                            ImGui::EndCombo();
                         }
-                        ImGui::EndCombo();
+                    } else {
+                        ImGui::NewLine();
+                        ImGui::TextColored(ImVec4(1.0f, 0.0f, 0.0f, 1.0f), " Looks like you haven't\n made materials yet!\n go to the material editor to\n change that!");
+                        ImGui::NewLine();
+                        //ooh colorful thanks google for telling me how to do that
                     }
                     if (ImGui::Button("Delete Object")) {
                         deleteobjects = true;
-                        activeobj.colmincoords = glm::vec3(0.0f);
-                        activeobj.colmaxcoords = glm::vec3(0.0f);
+                        Objects.erase(Objects.begin() + activeobj.id);
+                        filenames.erase(filenames.begin() + activeobj.id);
                     }
                     position = activeobj.position - originalpos;
                     //scale -= activeobj.scale - originalscale;
@@ -682,37 +650,32 @@ void GUI::Update(GLFWwindow* window, Camera& cam) {
                     for (int i = Objects.size() - 1; i > -1; i--) {
                         Object& obj = Objects[i];
                         if (obj.selected && i != activeobject) {
-                            if (deleteobjects == true) {
-                                Objects.erase(Objects.begin() + i);
-                                filenames.erase(filenames.begin() + i);
-                            } else {
-                                Object& obj = Objects[i];
-                                if (namechanged == true) {
-                                    obj.name = activeobj.name;
-                                }
-                                if (ogcolor != color) {
-                                    obj.color = activeobj.color;
-                                }
-                                obj.position += position;
-                                obj.scale = activeobj.scale;
-                                obj.rotation += rotation;
-                                if (diffusechanged == true) {
-                                    obj.diffuseMap = activeobj.diffuseMap;
-                                    memcpy(obj.diffusepath, activeobj.diffusepath, 256);
-                                }
-                                if (normalchanged == true) {
-                                    obj.normalMap = activeobj.normalMap;
-                                    memcpy(obj.normalpath, activeobj.normalpath, 256);
-                                }
-                                if (armchanged == true) {
-                                    obj.armMap = activeobj.armMap;
-                                    memcpy(obj.armpath, activeobj.armpath, 256);
-                                }
+                            Object& obj = Objects[i];
+                            if (namechanged == true) {
+                                obj.name = activeobj.name;
+                            }
+                            if (ogcolor != color) {
+                                obj.color = activeobj.color;
+                            }
+                            obj.position += position;
+                            obj.scale = activeobj.scale;
+                            obj.rotation += rotation;
+                            if (diffusechanged == true) {
+                                obj.diffuseMap = activeobj.diffuseMap;
+                                memcpy(obj.diffusepath, activeobj.diffusepath, 256);
+                            }
+                            if (normalchanged == true) {
+                                obj.normalMap = activeobj.normalMap;
+                                memcpy(obj.normalpath, activeobj.normalpath, 256);
+                            }
+                            if (armchanged == true) {
+                                obj.armMap = activeobj.armMap;
+                                memcpy(obj.armpath, activeobj.armpath, 256);
                             }
                         }
                     }
-                    //don't know how to combine everything into ARM so...
                 }
+                //don't know how to combine everything into ARM so...
                     ImGui::Separator();
                     ImGui::Text("Light list");
                     for (int i = 0; i < SceneLights.size(); i++) {
@@ -789,6 +752,7 @@ void GUI::Update(GLFWwindow* window, Camera& cam) {
     if (launchmaterialeditor == true) {
         if (ImGui::Begin("Material Editor")) {
             ImGui::InputText("Name", matname, sizeof(matname));
+            newmat.name = std::string(matname);
             ImGui::NewLine();
             ImGui::Text("Browse");
             if (ImGui::Button("Albedo")) {
@@ -809,6 +773,10 @@ void GUI::Update(GLFWwindow* window, Camera& cam) {
             if (ImGui::Button("Load Texture")) {
                 Materials.push_back(newmat);
             }
+            ImGui::Separator();
+            if (ImGui::Button("Close Material Editor")) {
+                launchmaterialeditor = false;
+            }
             ImGui::End();
         }
     }
@@ -819,6 +787,7 @@ void GUI::Update(GLFWwindow* window, Camera& cam) {
         std::cout << "Detected Choice on Object\n";
         if (loadOBJ == true) {
             std::string path = Filething.GetSelected().string();
+            std::cout << "Loading File: " << path << std::endl;
             positions.clear();
             indices.clear();
             uvs.clear();
@@ -839,13 +808,18 @@ void GUI::Update(GLFWwindow* window, Camera& cam) {
 
             filenames.push_back(std::string(objfile));
 
-            std::cout << "Loading Object with OBJ" << std::endl;
+            std::cout << "Loading Object with OBJ\n" << std::endl;
             CreateObjectWithOBJ(Hmodel);
+            std::cout << "Done Loading Object with OBJ\n";
 
             Objects.push_back(Hmodel);
 
+            std::cout << "DEBUG: Running UpdateBuffers\n";
+
             UpdateBuffers(Objects.back());
-            AABB(Hmodel);
+
+            std::cout << "DEBUG: RUNNING AABB\n";
+            AABB(Objects.back());
             std::cout << "Successfull! :D" << std::endl;
             loadOBJ = false;
         }
@@ -864,18 +838,21 @@ void GUI::Update(GLFWwindow* window, Camera& cam) {
             std::string path = Materialbrowser.GetSelected().string();
             std::cout << "ARM Path: " << path << std::endl;
             newmat.armMap = LoadTextures(path.c_str(), false);
+            memcpy(newmat.armpath, path.c_str(), sizeof(newmat.armpath));
             loadARM = false;
         }
         if (loadNormals == true) {
             std::string path = Materialbrowser.GetSelected().string();
             std::cout << "Normal Path: " << path << std::endl;
             newmat.normalMap = LoadTextures(path.c_str(), false);
+            memcpy(newmat.normalpath, path.c_str(), sizeof(newmat.normalpath));
             loadNormals = false;
         }
         if (loadDiffuse == true) {
             std::string path = Materialbrowser.GetSelected().string();
             std::cout << "Diffuse Path: " << path << std::endl;
             newmat.diffuseMap = LoadTextures(path.c_str(), true);
+            memcpy(newmat.diffusepath, path.c_str(), sizeof(newmat.diffusepath));
             loadDiffuse = false;
         }
 

@@ -249,7 +249,7 @@ int LoadProject(
                 Newobj.normals = normals;
                 Objects.push_back(Newobj);
                 filenames.push_back(objstring);
-                objcout ++;
+                objcout++;
                 Newobj.id = objcout;
             }
             if (prefix == "-Oname") {

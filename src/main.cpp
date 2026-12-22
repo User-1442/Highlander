@@ -10,8 +10,8 @@
 #include "Saveman.h"
 #include "abstraction.h"
 
-GLuint width = 1920;
-GLuint height = 1080;
+uint32_t width = 1920;
+uint32_t height = 1080;
 
 std::vector<Object> Objects; //make sure the linker doesn't cry
 
@@ -48,7 +48,7 @@ int main() {
     InitRenderer(Window.GetWindow(), width, height);
     Camera cam(Window.GetWindow());
     InitializeUniforms();
-    gui.Init(Window.GetWindow(), "#version 420");
+    gui.Init(Window.GetWindow(), "#version 460");
     if (lodproj == true) {
         std::cout << "Loading: " << outprojectname << "\n" << std::endl;
         LoadProject(outprojectname.c_str(), filenames, cam);
