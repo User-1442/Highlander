@@ -583,10 +583,7 @@ void GUI::Update(GLFWwindow* window, Camera& cam) {
                     ImGui::Text("Name");
                     memcpy(objname, activeobj.name.c_str(), 256);
                     ImGui::InputText("Name", objname, sizeof(objname));
-                    if (ImGui::Button("Change Name")) {
-                        namechanged = true;
-                        objectname = activeobj.name;
-                    }
+                    activeobj.name = objname;
                     ImGui::Text("Transform Controls");
                     ImGui::DragFloat3("Position", &activeobj.position.x, 0.1f);
                     ImGui::DragFloat3("Rotation", &activeobj.rotation.x, 0.1f);

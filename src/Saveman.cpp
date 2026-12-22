@@ -18,6 +18,7 @@ using namespace std;
 using namespace std::string_literals;
 
 bool success;
+bool needmakedir = true;
 
 bool nocoldef = true;
 
@@ -32,24 +33,31 @@ int SaveProject(
     // Creates the initial files :D
 
     if (fs::is_directory(projectname) == true) {
-        std::filesystem::remove_all(projectname);
+        needmakedir = false;
     }
 
-    if (fs::create_directory(projectname)) {
-        std::cout << "Project File directory created!";
-    } else {
-        std::cout << "ERROR: FAILED TO CREATE FILE DIRECTORY";
-        success = false;
+    if (needmakedir = true) {
+        if (fs::create_directory(projectname)) {
+            std::cout << "Project File directory created!";
+        } else {
+            std::cout << "ERROR: FAILED TO CREATE FILE DIRECTORY\n";
+            success = false;
+        }
     }
 
-    ofstream Project(std::string("./") + projectname + "/" + projectname + ".Highlander");
+    ofstream Project(std::string("./") + projectname + "/" + projectname + ".Highlander", std::ios::trunc);
 
     Project << "Highlander\n";
 
     for (int i = 0; i < Objects.size(); i++) {
         Object& obj = Objects[i];
+        bool alreadyexists = false;
         fs::path ogobjectpath(filenames[i]);
-        fs::copy(/*std::string(ogobjectpath)*/ogobjectpath.string(), std::string("./") + projectname + "/", fs::copy_options::overwrite_existing);
+        if (fs::exists(std::string("./") + projectname + "/" + ogobjectpath.filename().string())) {
+            std::cout << "WARNING::REPEATED::FILENAMES::MAY::CAUSE::UNEXPECTED::EFFECTS\n";
+        } else {
+            fs::copy(/*std::string(ogobjectpath)*/ogobjectpath.string(), std::string("./") + projectname + "/", fs::copy_options::overwrite_existing);
+        }
         std::string newobjectpath = ogobjectpath.filename().string();
         Project << "-Obj " + newobjectpath + "\n";
         if (!obj.name.empty()) {
@@ -60,20 +68,26 @@ int SaveProject(
         Project << std::string("-Ocol ") + std::to_string(obj.color.x) + " " + std::to_string(obj.color.y) + " " + std::to_string(obj.color.z) + "\n";
         if (obj.diffusepath[0] != '\0') {
             fs::path ogdiffusepath(obj.diffusepath);
-            fs::copy(std::string(obj.diffusepath), std::string("./") + projectname + "/", fs::copy_options::overwrite_existing);
+            if (fs::exists(std::string("./") + projectname + "/" + ogdiffusepath.filename().string()) == false) {
+                fs::copy(std::string(obj.diffusepath), std::string("./") + projectname + "/", fs::copy_options::overwrite_existing);
+            }
             std::string newdiffusepath = ogdiffusepath.filename().string();
             Project << std::string("-Odif ") + newdiffusepath + "\n";
         }
         if (obj.normalpath[0] != '\0') {
             fs::path ognormalpath(obj.normalpath);
-            fs::copy(std::string(obj.normalpath), std::string("./") + projectname + "/", fs::copy_options::overwrite_existing);
             std::string newnormalpath = ognormalpath.filename().string();
+            if (fs::exists(std::string("./") + projectname + "/" + ognormalpath.filename().string()) == false) {
+                fs::copy(std::string(obj.normalpath), std::string("./") + projectname + "/", fs::copy_options::overwrite_existing);
+            }
             Project << std::string("-Onor ") + newnormalpath + "\n"; //OR NORRRRR
         }
         if (obj.armpath[0] != '\0') {
             fs::path ogarmpath(obj.armpath);
-            fs::copy(std::string(obj.armpath), std::string("./") + projectname + "/", fs::copy_options::overwrite_existing);
             std::string newarmpath = ogarmpath.filename().string();
+            if (fs::exists(std::string("./") + projectname + "/" + ogarmpath.filename().string()) == false) {
+                fs::copy(std::string(obj.armpath), std::string("./") + projectname + "/", fs::copy_options::overwrite_existing);
+            }
             Project << std::string("-Oarm ") + newarmpath + "\n";
         }
         Project << std::string("-Oloc ") + std::to_string(obj.position.x) + " " + std::to_string(obj.position.y) + " " + std::to_string(obj.position.z) + "\n";
