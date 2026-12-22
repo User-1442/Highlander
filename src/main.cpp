@@ -18,7 +18,7 @@ int main() {
     winwidth = width;
     winheight = height;
     //Window CLASS
-    winman initwindow(width, height, "Alpha 1.2.3");
+    winman initwindow(width, height, "Alpha 1.3");
     GUI initgui;
     initwindow.Update();
     if (!gladLoadGL()) {
@@ -41,7 +41,7 @@ int main() {
     }
     width = winwidth;
     height = winheight;
-    winman Window(width, height, "Alpha 1.2.3");
+    winman Window(width, height, "Alpha 1.3");
     GUI gui;
     Window.Update();
     InitOpenGL(Window.GetWindow(), width, height);
@@ -50,7 +50,7 @@ int main() {
     gui.Init(Window.GetWindow(), "#version 420");
     if (lodproj == true) {
         std::cout << "Loading: " << outprojectname << "\n" << std::endl;
-        LoadProject(outprojectname.c_str(), filenames);
+        LoadProject(outprojectname.c_str(), filenames, cam);
     }
     if (changesettings == true) {
         Applysettings();
@@ -62,7 +62,7 @@ int main() {
         Window.Update();
         cam.Update(Window.GetWindow());
         OpenGLLoop(Window.GetWindow(), width, height, cam);
-        gui.Update(Window.GetWindow());
+        gui.Update(Window.GetWindow(), cam);
         gui.rout();
         glfwSwapBuffers(Window.GetWindow());
         if (GLFW_KEY_ESCAPE == GLFW_PRESS) {

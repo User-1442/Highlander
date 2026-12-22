@@ -1,6 +1,7 @@
 #pragma once
 #include <vector>
 #include "glm/glm.hpp"
+#include "glfw3.h"
 #include <string>
 
 struct Object {
@@ -9,6 +10,7 @@ struct Object {
     std::string name;
 
     bool selected = false;
+    bool collision = true;
 
     unsigned int VAO;
     unsigned int VBO;
@@ -38,7 +40,17 @@ struct Object {
     glm::vec3 position = glm::vec3(0.0f, 0.0f, 0.0f);
 
     unsigned int vertexCount;
+    unsigned int id;
+
+    glm::vec3 colmincoords = glm::vec3(0.0f);
+    glm::vec3 colmaxcoords = glm::vec3(0.0f);
 };
+
+extern std::vector<glm::vec3> Playervertices;
+extern float playerspeed;
+extern float playerheight;
+extern float playerwidth;
+extern float playerdepth;
 
 struct Light {
     std::string name;

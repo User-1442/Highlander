@@ -1,10 +1,12 @@
+#pragma once
 #include "glad.h"
 #include <iostream>
 #include <vector>
 #include <fstream>
 #include <sstream>
+#include "Shaderlogic.hpp"
 
-GLuint LoadShaders(const char * vertex_file_path,const char * fragment_file_path){
+inline GLuint LoadShaders(const char * vertex_file_path,const char * fragment_file_path){
     std::stringstream vsstr;
     std::stringstream fsstr;
 

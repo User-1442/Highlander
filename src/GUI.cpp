@@ -13,6 +13,10 @@
 #include "Saveman.h"
 #include <cstring>
 #include <filesystem>
+#include "collisionman.h"
+#include "Camera.h"
+
+BVHNode* BVHtree = nullptr;
 
 namespace fs = std::filesystem;
 
@@ -26,14 +30,17 @@ bool ispasted = false;
 bool vsync = false;
 bool launchgsm = false;
 bool changesettings = false;
+bool launchie = false;
 
 int winwidth;
 int winheight;
 
 int page = 0;
 int gsmpage = 0;
-
 int graphicsquality = 2;
+
+float farplane = 100;
+float gravity = 4.0f;
 
 char name[256];
 char diffusepath[256];
@@ -42,6 +49,10 @@ char armpath[256];
 char savepath[256];
 char savename[256];
 char objname[256];
+
+int minx = -2;
+
+float blurstrength;
 
 unsigned int guiloopnumber = 0;
 
@@ -269,7 +280,7 @@ void GUI::rout() {
     }
 }
 
-void GUI::Update(GLFWwindow* window) {
+void GUI::Update(GLFWwindow* window, Camera& cam) {
     //provide the whole background for ImGUI to use
     ImGui::DockSpaceOverViewport();
 
@@ -281,7 +292,7 @@ void GUI::Update(GLFWwindow* window) {
                 ImGui::InputText("Project Name", savename, 256);
                 if (ImGui::Button("Save")) {
                     std::cout << "DEBUG: About to call SaveProject with " << filenames.size() << " files." << std::endl;
-                    SaveProject(savename, filenames);
+                    SaveProject(savename, filenames, cam);
                 }
                 ImGui::EndMenu();
             }
@@ -293,7 +304,8 @@ void GUI::Update(GLFWwindow* window) {
                         if (ImGui::Button(projectname.c_str())) {
                             filenames.clear();
                             Objects.clear();
-                            LoadProject(projectname.c_str(), filenames);
+                            SceneLights.clear(); //doesn't work??
+                            LoadProject(projectname.c_str(), filenames, cam);
                         }
                     }
                     ImGui::EndMenu();
@@ -308,6 +320,21 @@ void GUI::Update(GLFWwindow* window) {
             }
             ImGui::EndMenu();
         }
+        if (ImGui::BeginMenu("Test")) {
+            if (ImGui::Button("Lauch in editor")) {
+                for (int i = 0; i < Objects.size(); i++) {
+                    Object& obj = Objects[i];
+                    obj.id = i;
+                    AABB(obj);
+                }
+                BVHtree = BuildBVH(Objects);
+                launchie = true;
+            }
+            if (ImGui::Button("Stop Playing")) {
+                launchie = false;
+            }
+            ImGui::EndMenu();
+        }
         ImGui::EndMainMenuBar();
     }
     if (launchgsm == true) {
@@ -319,6 +346,12 @@ void GUI::Update(GLFWwindow* window) {
                 }
                 if (ImGui::Button("Performance")) {
                     gsmpage = 2;
+                }
+                if (ImGui::Button("Stats")) {
+                    gsmpage = 3;
+                }
+                if (ImGui::Button("Game Settings")) {
+                    gsmpage = 4;
                 }
                 if (ImGui::Button("Close")) {
                     launchgsm = false;
@@ -362,9 +395,68 @@ void GUI::Update(GLFWwindow* window) {
                     }
                     ImGui::EndCombo();
                 }
+                ImGui::Separator();
+                //ImGui::DragFloat("Shadow Far Plane", &farplane, 1.0f, 10, 1000); Eh I'll make it later.. But for now it's simpler to just not :3
+                if (graphicsquality < 2) {
+                    ImGui::Separator;
+                    ImGui::Text("Blur Settings");
+                    if (ImGui::BeginCombo("Blur Sample Size", "Blur Sample Size")) {
+                        if (ImGui::Button("3x3 grid")) {
+                            minx = -1;
+                            blurstrength = 0.33;
+                            calculategaussian(blurstrength, minx);
+                        }
+                        if (ImGui::Button("5x5 grid")) {
+                            minx = -2;
+                            blurstrength = 0.67;
+                            calculategaussian(blurstrength, minx);
+                        }
+                        if (ImGui::Button("7x7 grid")) {
+                            minx = -3;
+                            blurstrength = 1;
+                            calculategaussian(blurstrength, minx);
+                        }
+                        if (ImGui::Button("9x9 grid")) {
+                            minx = -4;
+                            blurstrength = 1.33;
+                            calculategaussian(blurstrength, minx);
+                        }
+                        ImGui::EndCombo();
+                    }
+                }
                 if (ImGui::Button("Apply Graphics Settings")) {
                     Applysettings();
                 }
+                if (ImGui::Button("Back")) {
+                    gsmpage = 0;
+                }
+            }
+            if (gsmpage == 3) {
+                ImGui::Text("Renderer FPS");
+                ImGui::Text("Render Loop FPS: %.2f", FPS);
+                ImGui::Separator();
+                ImGui::Text("Active CameraPos");
+                ImGui::Text("X: %.2f, Y: %.2f, Z: %.2f", cam.position.x, cam.position.y, cam.position.z);
+                if (ImGui::Button("Back")) {
+                    gsmpage = 0;
+                }
+            }
+            if (gsmpage == 4) {
+                ImGui::Text("Camera Settings");
+                ImGui::SliderFloat("Camera Speed", &playerspeed, 0.5f, 20.0f);
+                ImGui::Separator();
+                ImGui::Text("Player Settings");
+                if (ImGui::BeginCombo("Player Collision Size", "Player Collision Size")) {
+                    ImGui::SliderFloat("Player Height", &playerheight, 0.5f, 100.0f);
+                    ImGui::SliderFloat("Player Width", &playerwidth, 0.5f, 100.0f);
+                    ImGui::SliderFloat("Player Depth", &playerdepth, 0.5f, 100.0f);
+                    if (ImGui::Button("Apply")) {
+                        playercolcalc();
+                    }
+                    ImGui::EndCombo();
+                }
+                ImGui::SliderFloat("Gravity", &gravity, 0.5f, 20.0f);
+                ImGui::Text("More coming soon");
                 if (ImGui::Button("Back")) {
                     gsmpage = 0;
                 }
@@ -376,43 +468,12 @@ void GUI::Update(GLFWwindow* window) {
     if (ImGui::Begin("Highlander Viewport"))
     {
         ImVec2 viewportSize = ImGui::GetContentRegionAvail();
-        //ImGui::Image((void*)(intptr_t)renderedTexture, viewportSize, ImVec2(0,1), ImVec2(1, 0));
-        // Change renderedTexture to depthTexture
+        //What actually get's the render!
         ImGui::Image((void*)(intptr_t)actualFinalTexture, viewportSize, ImVec2(0,1), ImVec2(1, 0));
         ImGui::End();
     }
     if (ImGui::Begin("Editor")) {
         if (ImGui::BeginTabBar("Editor")) {
-            /*if (ImGui::BeginTabItem("Materials"))
-            {
-                if (ImGui::BeginCombo("File", "File"))
-                {
-                    if (ImGui::BeginCombo("Save Project", "Save Project"))
-                    {
-                        ImGui::InputText("Project Name", savename, 256);
-                        if (ImGui::Button("Save")) {
-                            std::cout << "DEBUG: About to call SaveProject with " << filenames.size() << " files." << std::endl;
-                            SaveProject(savename, filenames);
-                        }
-                        ImGui::EndCombo();
-                    }
-                    if (ImGui::BeginCombo("Open Project", "Open Project")) {
-                        ImGui::InputText("Load .Highlander project", savepath, 256);
-                        if (ImGui::Button("Load")) {
-                            std::cout << "Attempting to initialize Loading process";
-                            if (savepath[0] == '\0') {
-                                std::cout << "UI Error: savepath is empty!" << std::endl;
-                            } else {
-                                LoadProject(savepath, filenames);
-                                std::cout << "UI: LoadProject finished!" << std::endl;
-                            }
-                        }
-                        ImGui::EndCombo();
-                    }
-                    ImGui::EndCombo();
-                }
-                ImGui::EndTabItem();
-            }*/
             if (ImGui::BeginTabItem("Objects")) {
                 ImGui::Text("New");
                 ImGui::InputText("Add New Obj", objfile, 256);
@@ -438,6 +499,7 @@ void GUI::Update(GLFWwindow* window) {
                             Hmodel.uvs = uvs;
                             Hmodel.normals = normals;
                             Hmodel.color = objectcolor;
+                            Hmodel.id = Objects.size();
 
                             filenames.push_back(std::string(objfile));
 
@@ -447,6 +509,7 @@ void GUI::Update(GLFWwindow* window) {
                             Objects.push_back(Hmodel);
 
                             UpdateBuffers(Objects.back());
+                            AABB(Hmodel);
                             std::cout << "Successfull! :D" << std::endl;
                         }
                         ImGui::EndCombo();
@@ -547,6 +610,8 @@ void GUI::Update(GLFWwindow* window) {
                     }
                     if (ImGui::Button("Delete Object")) {
                         deleteobjects = true;
+                        activeobj.colmincoords = glm::vec3(0.0f);
+                        activeobj.colmaxcoords = glm::vec3(0.0f);
                     }
                     position = activeobj.position - originalpos;
                     //scale -= activeobj.scale - originalscale;
@@ -616,11 +681,6 @@ void GUI::Update(GLFWwindow* window) {
                     }
                 ImGui::EndTabItem();
             }
-            if (ImGui::BeginTabItem("Stats")) {
-                const char* FPSstring = std::to_string(FPS).c_str();
-                ImGui::Text(FPSstring);
-                ImGui::EndTabItem();
-            }
                 };
 
             }
@@ -652,6 +712,7 @@ void GUI::Update(GLFWwindow* window) {
         if (copiedobjects.size() != 0) {
             if (ispasted && !waspasted) {
                 for (int i = 0; i < copiedobjects.size(); i++) {
+                    copiedobjects[i].id = Objects.size() - 1;
                     Objects.push_back(copiedobjects[i]);
                     filenames.push_back(copiedfilenames[i]);
                     ispasted = true;

@@ -13,6 +13,9 @@ void Loadmodel(GLuint width, GLuint height, Camera& cam);
 void UpdateBuffers(Object& obj);
 void CreateObjectWithOBJ(Object& obj);
 void Applysettings();
+void Modelparser();
+
+void calculategaussian(float blurstrength, int minx);
 
 int LoadTextures(const char* Texturelocation, bool isSRGB);
 
@@ -23,3 +26,4 @@ extern int g_vertexCount;
 extern char objfile[256];
 
 extern std::vector<glm::vec3> tangents;
+extern std::vector<glm::mat4> Models;

@@ -1,3 +1,4 @@
+#pragma once
 #ifndef CAMERA_H
 #define CAMERA_H
 
@@ -26,7 +27,6 @@ class Camera
         float verticalAngle = 0.0f;
         // Initial Field of View
 
-        float speed = 3.0f; // 3 units / second
         float mouseSpeed = 0.005f;
         GLFWwindow* window;
 };

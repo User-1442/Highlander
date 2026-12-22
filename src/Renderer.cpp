@@ -86,6 +86,10 @@ GLuint Reflectionmask;
 GLuint ggraphicsID;
 GLuint SSRgraphicsID;
 GLuint blurgraphicsID;
+GLuint blurloc;
+GLuint bluramount;
+GLuint shadowperspectiveID;
+GLuint shadowcubemapID;
 
 GLint invprojectionv;
 GLint projectionv;
@@ -99,6 +103,8 @@ GLint reflectionmaskv;
 GLint renderedTextureblurv;
 
 glm::mat4 HighProjection;
+glm::mat4 Model = glm::mat4(1.0f);
+glm::mat4 previousmodel = glm::mat4(1.0f);
 glm::mat4 camView;
 glm::mat4 invProj;
 
@@ -107,12 +113,17 @@ double FPS;
 
 bool UseTextures;
 
+float blurstrengthb = 0.33;
+int blurminx = -1;
+
+std::vector<GLfloat> gaussian;
 int loopnumber = 0;
 int Windowwidth;
 int Windowheight;
 int TextureWidth;
 int TextureHeight;
 int TextureChannels;
+int shadowcheck;
 unsigned int attachments[3];
 //IMPORTANT
 float reflectiveness = 30;
@@ -126,6 +137,14 @@ struct ubostorage {
     float padding[3];
 };
 
+glm::mat4 depthBiasMVP;
+glm::mat4 biasMatrix( //multiplies everything by 0.5
+0.5, 0.0, 0.0, 0.0,
+0.0, 0.5, 0.0, 0.0,
+0.0, 0.0, 0.5, 0.0,
+0.5, 0.5, 0.5, 1.0
+);
+
 glm::vec3 ambientlight = glm::vec3(0.2, 0.2, 0.2);
 glm::vec3 spec = glm::vec3(1, 1, 1);
 glm::vec3 LightColor = glm::vec3(1, 1, 1);
@@ -135,6 +154,7 @@ std::vector<glm::vec3> lightPositions;
 std::vector<glm::vec3> lightColors;
 std::vector<Light> SceneLights;
 std::vector<glm::vec3> tangents;
+std::vector<glm::mat4> Models;
 
 //Used to make the texture on the screen. Creates 2 triangles that cover the screen.
 float quadVertices[] = {
@@ -424,6 +444,12 @@ void InitOpenGL(GLFWwindow* window, int width, int height) {
     gARMBlurv = glGetUniformLocation(blurProgramID, "gARM");
     reflectionmaskv = glGetUniformLocation(blurProgramID, "reflectionmask");
     blurgraphicsID = glGetUniformLocation(blurProgramID, "graphics");
+    blurloc = glGetUniformLocation(blurProgramID, "weights");
+    bluramount = glGetUniformLocation(blurProgramID, "size");
+    shadowperspectiveID = glGetUniformLocation(programID, "DepthBiasMVP");
+    shadowcubemapID = glGetUniformLocation(programID, "shadowmap");
+
+    calculategaussian(blurstrengthb, blurminx);
 }
 /*
 void CreateObjectWithAssimp() {} //coming soon!
@@ -570,18 +596,10 @@ void RenderPointLights() {
     glBindBuffer(GL_UNIFORM_BUFFER, 0);
 }
 
-void RenderALL(GLuint width, GLuint height, Camera& cam) {
-    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-    glUseProgram(programID);
-
-    if (loopnumber == 0) {
-        InitUniforms();
-    }
-    RenderPointLights();
-    Loadmodel(width, height, cam);
+void Modelparser() {
+    Models.clear();
     for (Object& obj : Objects) {
-        glm::mat4 Model = glm::mat4(1.0f);
-
+        Model = glm::mat4(1.0f);
         //translate
         Model = glm::translate(Model, obj.position);
 
@@ -592,11 +610,36 @@ void RenderALL(GLuint width, GLuint height, Camera& cam) {
         //SCALE DO FIRST EVEN THOUGH IT LOOKS LAST I FREAKING SWEAR
         Model = glm::scale(Model, obj.scale);
 
-        glUniformMatrix4fv(ModelMatrixID, 1, GL_FALSE, &Model[0][0]);
+        Models.push_back(Model);
+    }
+}
 
-        //ooh color
+void RenderALL(GLuint width, GLuint height, Camera& cam) {
+    glUseProgram(programID);
+     Modelparser();
+     //run shadows here
+     //NOT DONE YET JUST TO SHOW A CONCEPT
+
+    int mainloopnum = 0;
+    if (loopnumber == 0) {
+        InitUniforms();
+    }
+    RenderPointLights();
+    Loadmodel(width, height, cam);
+    glBindFramebuffer(GL_FRAMEBUFFER, FBO);
+    glViewport(0, 0, width, height);
+    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+    if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
+        std::cout << "Main FBO BROKIE FATAL ERROR idk here's the error: " << std::endl;
+    }
+
+    for (Object& obj : Objects) {
+        glm::mat4 currentmodel = Models[mainloopnum];
+
+        glUniformMatrix4fv(ModelMatrixID, 1, GL_FALSE, &currentmodel[0][0]);
+
+    //ooh color
         glm::vec3 finalColor = obj.color;
-
         glActiveTexture(GL_TEXTURE0);
         if (obj.selected == true) {
             finalColor = glm::mix(obj.color, glm::vec3(1.0f, 1.0f, 0.0f), 0.5f);
@@ -617,6 +660,7 @@ void RenderALL(GLuint width, GLuint height, Camera& cam) {
             glBindBufferBase(GL_UNIFORM_BUFFER, 0, UBO);
             glDrawElements(GL_TRIANGLES, obj.vertexCount, GL_UNSIGNED_INT, 0);
         }
+        mainloopnum++;
     }
     glBindVertexArray(0);
 }
@@ -673,14 +717,40 @@ void UpdateBuffers(Object& obj) {
     glBindBuffer(GL_ARRAY_BUFFER, 0);
 }
 
+void calculategaussian(float blurstrength, int minx) {
+    gaussian.clear();
+    std::vector<float> weights;
+    float sum = 0;
+    int gaussianloop = 0;
+    int maxx = -(minx);
+    float gaussianfirstvar = 1.0f / (2 * 3.141592653589 *  glm::pow(blurstrength, 2));
+    for (int x = minx; x < maxx + 1; x++) {
+        for (int y = minx; y < maxx + 1; y++) {
+            float gaussiansecondvar = -((glm::pow(x, 2) + glm::pow(y, 2)) / (2 * glm::pow(blurstrength, 2)));
+            float e = glm::exp(gaussiansecondvar);
+            weights.push_back(gaussianfirstvar * e);
+            sum += gaussianfirstvar * e;
+            gaussianloop++;
+        }
+    }
+    for (int i = 0; i < gaussianloop; i++) {
+        weights[i] = weights[i] / sum;
+        gaussian.push_back(weights[i]);
+    }
+    blurminx = minx;
+    blurstrengthb = blurstrength;
+
+    glUniform1fv(blurloc, 81, &gaussian[0]);
+    glUniform1i(bluramount, blurminx);
+}
+
 void OpenGLLoop(GLFWwindow* window, GLuint width, GLuint height, Camera& cam) {
     double EndTime = startTime;
     unsigned int attachments[3] = { GL_COLOR_ATTACHMENT1, GL_COLOR_ATTACHMENT2, GL_COLOR_ATTACHMENT3 };
     unsigned int singlenumber = { GL_COLOR_ATTACHMENT0 };
     startTime = glfwGetTime();
-    glBindFramebuffer(GL_FRAMEBUFFER, FBO);
-    glViewport(0, 0, width, height);
-    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+
+    //Shadow Pass goes first! :D
     RenderALL(width, height, cam);
 
     glBindFramebuffer(GL_FRAMEBUFFER, finalFBO);

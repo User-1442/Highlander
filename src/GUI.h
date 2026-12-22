@@ -4,16 +4,25 @@
 #include "imgui/imgui.h"
 #include "imgui/backends/imgui_impl_opengl3.h"
 #include "imgui/backends/imgui_impl_glfw.h"
+#include "glm/glm.hpp"
 #include "renman.h"
 #include <string>
 #include <vector>
+#include "collisionman.h"
 
 extern bool starteditor;
 extern bool lodproj;
 extern bool changesettings;
+extern bool launchie;
 extern int winwidth;
 extern int winheight;
 extern int graphicsquality;
+
+extern float gravity;
+
+extern float farplane;
+
+extern BVHNode* BVHtree;
 
 extern std::string outprojectname;
 extern std::vector<std::string> filenames;
@@ -30,7 +39,7 @@ class GUI
         void Shutdown();
         void StartFrame();
         void rout();
-        void Update(GLFWwindow* window);
+        void Update(GLFWwindow* window, Camera& cam);
     protected:
     private:
         Object Hmodel;

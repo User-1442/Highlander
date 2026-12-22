@@ -10,6 +10,8 @@
 #include "objloader.h"
 #include "renman.h"
 #include <cstring>
+#include "Camera.h"
+#include "collisionman.h"
 
 namespace fs = std::filesystem;
 using namespace std;
@@ -17,9 +19,12 @@ using namespace std::string_literals;
 
 bool success;
 
+bool nocoldef = true;
+
 int SaveProject(
     char* projectname,
-    std::vector<std::string>& filenames
+    std::vector<std::string>& filenames,
+    Camera& cam
 ) {
 
     std::cout << "Attempting to save \n";
@@ -74,6 +79,11 @@ int SaveProject(
         Project << std::string("-Oloc ") + std::to_string(obj.position.x) + " " + std::to_string(obj.position.y) + " " + std::to_string(obj.position.z) + "\n";
         Project << std::string("-Orot ") + std::to_string(obj.rotation.x) + " " + std::to_string(obj.rotation.y) + " " + std::to_string(obj.rotation.z) + "\n";
         Project << std::string("-Osca ") + std::to_string(obj.scale.x) + " " + std::to_string(obj.scale.y) + " " + std::to_string(obj.scale.z) + "\n";
+        if (obj.colmincoords != obj.colmaxcoords) {
+            Project << std::string("-Ocolmin ") + std::to_string(obj.colmincoords.x) + " " + std::to_string(obj.colmincoords.y) + " " + std::to_string(obj.colmincoords.z) + "\n";
+            Project << std::string("-Ocolmax ") + std::to_string(obj.colmaxcoords.x) + " " + std::to_string(obj.colmaxcoords.y) + " " + std::to_string(obj.colmaxcoords.z) + "\n";
+            Project << std::string("-Ocolen ") + std::to_string(obj.collision) + "\n";
+        }
     }
 
     Project << std::string("-OLE\n"); // stands for Object List End
@@ -88,6 +98,7 @@ int SaveProject(
         Project << std::string("-Plcol ") + std::to_string(light.color.x) + " " + std::to_string(light.color.y) + " " + std::to_string(light.color.z) + "\n";
         Project << std::string("-Plloc ") + std::to_string(light.position.x) + " " + std::to_string(light.position.y) + " " + std::to_string(light.position.z) + "\n";
     }
+    Project << std::string("-Campos ") + std::to_string(cam.position.x) + " " + std::to_string(cam.position.y) + " " + std::to_string(cam.position.z) + "\n";
     Project << std::string("-EOF");
 
     Project.close();
@@ -102,7 +113,8 @@ int SaveProject(
 
 int LoadProject(
     const std::string& projectname,
-    std::vector<std::string>& filenames
+    std::vector<std::string>& filenames,
+    Camera& cam
 ) {
     std::cout << "Opened Loading Manager\n";
     std::ifstream Project(std::string(projectname) + "/" + std::string(projectname) + ".Highlander");
@@ -144,6 +156,7 @@ int LoadProject(
                 Objects.push_back(Newobj);
                 filenames.push_back(objstring);
                 objcout ++;
+                Newobj.id = objcout;
             }
             if (prefix == "-Oname") {
                 std::cout << "Loading Obj Name\n";
@@ -200,6 +213,19 @@ int LoadProject(
                 Object& Newobj = Objects.back();
                 ss >> Newobj.scale.x >> Newobj.scale.y >> Newobj.scale.z;
             }
+            if (prefix == "-Ocolmin") {
+                Object& Newobj = Objects.back();
+                ss >> Newobj.colmincoords.x >> Newobj.colmincoords.y >> Newobj.colmincoords.z;
+            }
+            if (prefix == "-Ocolmax") {
+                Object& Newobj = Objects.back();
+                ss >> Newobj.colmaxcoords.x >> Newobj.colmaxcoords.y >> Newobj.colmaxcoords.z;
+            }
+            if (prefix == "-Ocolen") {
+                Object& Newobj = Objects.back();
+                ss >> Newobj.collision;
+                nocoldef = false;
+            }
             if (prefix == "-PLight") {
                 Light Newlight;
                 SceneLights.push_back(Newlight);
@@ -221,6 +247,9 @@ int LoadProject(
                 Light& Newlight = SceneLights.back();
                 ss >> Newlight.position.x >> Newlight.position.y >> Newlight.position.z;
             }
+            if (prefix == "-Campos") {
+                ss >> cam.position.x >> cam.position.y >> cam.position.z;
+            }
             if (prefix == "-EOF") {
                 std::cout << "File ended!";
                 size_t vector_size = Objects.size();
@@ -229,12 +258,22 @@ int LoadProject(
                     CreateObjectWithOBJ(Newobj);
                     UpdateBuffers(Newobj);
                 }
+                for (int i = 0; i < Objects.size(); i++) {
+                    Objects[i].id = i;
+                }
                 for (int i = 0; i < plcout; i++) {
                     Light& Newlight = SceneLights.back();
                     InitUniforms();
                 }
                 success = true;
             }
+        }
+    }
+    if (nocoldef == true && success == true) {
+        std::cout << "Calculating Collision Bounding Box\n";
+        Modelparser();
+        for (int i = 0; i < Objects.size(); i++) {
+            AABB(Objects[i]);
         }
     }
     if (success = true) {
