@@ -19,8 +19,11 @@ using namespace std::string_literals;
 
 bool success;
 bool needmakedir = true;
+bool beforeAlpha14 = false;
 
 bool nocoldef = true;
+
+Material savematerial;
 
 int SaveProject(
     char* projectname,
@@ -34,11 +37,18 @@ int SaveProject(
 
     if (fs::is_directory(projectname) == true) {
         needmakedir = false;
+    } else {
+        needmakedir = true;
     }
 
-    if (needmakedir = true) {
+    if (needmakedir == true) {
         if (fs::create_directory(projectname)) {
-            std::cout << "Project File directory created!";
+            std::cout << "Project File directory created!\n";
+            if (fs::create_directory(std::string(projectname) + "/" + std::string("Materials"))) {
+                std::cout << "Material Directory Created!\n";
+            } else {
+                std::cout << "ERROR: FAILED TO CREATE MATERIAL FILE DIRECTORY\n";
+            }
         } else {
             std::cout << "ERROR: FAILED TO CREATE FILE DIRECTORY\n";
             success = false;
@@ -47,7 +57,41 @@ int SaveProject(
 
     ofstream Project(std::string("./") + projectname + "/" + projectname + ".Highlander", std::ios::trunc);
 
-    Project << "Highlander\n";
+    Project << "Highlander TBSS 1.2\n";
+
+    for (int i = 0; i < Materials.size(); i++) {
+        std::cout << "Attempting to save: " << Materials[i].name << "\n" << std::endl;
+        std::cout << "Saving diffuse: " << Materials[i].diffusepath << "\n" << std::endl;
+        std::cout << "Saving Normals: " << Materials[i].normalpath << "\n" << std::endl;
+        std::cout << "Saving ARM: " << Materials[i].armpath << "\n" << std::endl;
+        fs::path matdifpath(Materials[i].diffusepath);
+        fs::path matnorpath(Materials[i].normalpath);
+        fs::path matarmpath(Materials[i].armpath);
+        std::string newdifpath = matdifpath.filename().string();
+        std::string newnorpath = matnorpath.filename().string();
+        std::string newarmpath = matarmpath.filename().string();
+        if (fs::exists(std::string("./") + projectname + std::string("/Materials") + "/")) {
+            if (fs::exists(std::string("./") + projectname + "/" + std::string("Materials") + "/" + std::string(newdifpath)) == false) {
+                fs::copy(std::string(Materials[i].diffusepath), std::string("./") + projectname + "/" + std::string("Materials") + "/", fs::copy_options::overwrite_existing);
+            } else {
+                std::cout << "WARNING::FILE::ALREADY::EXISTS::SKIPPING << MAY::CAUSE::UNEXPECTED::EFFECTS\n";
+            }
+            if (fs::exists(std::string("./") + projectname + "/" + std::string("Materials") + "/" + std::string(newnorpath)) == false) {
+                fs::copy(std::string(Materials[i].normalpath), std::string("./") + projectname + "/" + std::string("Materials") + "/", fs::copy_options::overwrite_existing);
+            } else {
+                std::cout << "WARNING::FILE::ALREADY::EXISTS::SKIPPING << MAY::CAUSE::UNEXPECTED::EFFECTS\n";
+            }
+            if (fs::exists(std::string("./") + projectname + "/" + std::string("Materials") + "/" + std::string(newarmpath)) == false) {
+                fs::copy(std::string(Materials[i].armpath), std::string("./") + projectname + "/" + std::string("Materials") + "/", fs::copy_options::overwrite_existing);
+            } else {
+                std::cout << "WARNING::FILE::ALREADY::EXISTS::SKIPPING << MAY::CAUSE::UNEXPECTED::EFFECTS\n";
+            }
+        }
+        Project << std::string("-Matname ") + Materials[i].name + "\n";
+        Project << std::string("-Matdif ") + newdifpath + "\n";
+        Project << std::string("-Matnor ") + newnorpath + "\n";
+        Project << std::string("-Matarm ") + newarmpath + "\n";
+    }
 
     for (int i = 0; i < Objects.size(); i++) {
         Object& obj = Objects[i];
@@ -65,8 +109,9 @@ int SaveProject(
         } else {
             Project << std::string(std::string("-Oname ") + "Object[" + std::to_string(i) + "]\n");
         }
+        Project << std::string("-Omatid ") + std::to_string(obj.materialid + 1) + "\n";
         Project << std::string("-Ocol ") + std::to_string(obj.color.x) + " " + std::to_string(obj.color.y) + " " + std::to_string(obj.color.z) + "\n";
-        if (obj.diffusepath[0] != '\0') {
+        /*if (obj.diffusepath[0] != '\0') {
             fs::path ogdiffusepath(obj.diffusepath);
             if (fs::exists(std::string("./") + projectname + "/" + ogdiffusepath.filename().string()) == false) {
                 fs::copy(std::string(obj.diffusepath), std::string("./") + projectname + "/", fs::copy_options::overwrite_existing);
@@ -89,7 +134,7 @@ int SaveProject(
                 fs::copy(std::string(obj.armpath), std::string("./") + projectname + "/", fs::copy_options::overwrite_existing);
             }
             Project << std::string("-Oarm ") + newarmpath + "\n";
-        }
+        }*/
         Project << std::string("-Oloc ") + std::to_string(obj.position.x) + " " + std::to_string(obj.position.y) + " " + std::to_string(obj.position.z) + "\n";
         Project << std::string("-Orot ") + std::to_string(obj.rotation.x) + " " + std::to_string(obj.rotation.y) + " " + std::to_string(obj.rotation.z) + "\n";
         Project << std::string("-Osca ") + std::to_string(obj.scale.x) + " " + std::to_string(obj.scale.y) + " " + std::to_string(obj.scale.z) + "\n";
@@ -113,6 +158,7 @@ int SaveProject(
         Project << std::string("-Plloc ") + std::to_string(light.position.x) + " " + std::to_string(light.position.y) + " " + std::to_string(light.position.z) + "\n";
     }
     Project << std::string("-Campos ") + std::to_string(cam.position.x) + " " + std::to_string(cam.position.y) + " " + std::to_string(cam.position.z) + "\n";
+    Project << std::string("-Camrot ") + std::to_string(cam.direction.x) + " " + std::to_string(cam.direction.y) + " " + std::to_string(cam.direction.z) + "\n";
     Project << std::string("-EOF");
 
     Project.close();
@@ -143,6 +189,40 @@ int LoadProject(
             std::stringstream ss(line);
             std::string prefix;
             ss >> prefix;
+            if (prefix == "-Matname") {
+                ss >> savematerial.name;
+            }
+            if (prefix == "-Matdif") { //new material system and therefore new changes to the save system in Alpha 1.4!
+                std::string materialloc;
+                ss >> materialloc;
+                materialloc = std::string("./") + projectname + std::string("/Materials") + "/" + materialloc;
+                char materialocation[256];
+                std::strncpy(materialocation, materialloc.c_str(), sizeof(materialocation) - 1);
+                printf(materialocation);
+                savematerial.diffuseMap = LoadTextures(materialocation, true);
+                memcpy(savematerial.diffusepath, materialocation, sizeof(savematerial.diffusepath));
+            }
+            if (prefix == "-Matnor") {
+                std::string materialloc;
+                ss >> materialloc;
+                materialloc = std::string("./") + projectname + std::string("/Materials") + "/" + materialloc;
+                char materialocation[256];
+                std::strncpy(materialocation, materialloc.c_str(), sizeof(materialocation) - 1);
+                printf(materialocation);
+                savematerial.normalMap = LoadTextures(materialocation, false);
+                memcpy(savematerial.normalpath, materialocation, sizeof(savematerial.normalpath));
+            }
+            if (prefix == "-Matarm") {
+                std::string materialloc;
+                ss >> materialloc;
+                materialloc = std::string("./") + projectname + std::string("/Materials") + "/" + materialloc;
+                char materialocation[256];
+                std::strncpy(materialocation, materialloc.c_str(), sizeof(materialocation) - 1);
+                printf(materialocation);
+                savematerial.armMap = LoadTextures(materialocation, false);
+                memcpy(savematerial.armpath, materialocation, sizeof(savematerial.armpath));
+                Materials.push_back(savematerial);
+            }
             if (prefix == "-Obj") {
                 Object Newobj;
                 std::string objstring;
@@ -191,6 +271,8 @@ int LoadProject(
                 diffusepathstring = /*std::string("./") + */projectname + "/" + diffusepathstring;
                 std::strncpy(Newobj.diffusepath, diffusepathstring.c_str(), sizeof(Newobj.diffusepath));
                 Newobj.diffuseMap = LoadTextures(Newobj.diffusepath, true);
+                savematerial.diffuseMap = Newobj.diffuseMap;
+                beforeAlpha14 = true;
             }
             if (prefix == "-Onor") {
                 std::cout << "Loading normals\n";
@@ -203,6 +285,7 @@ int LoadProject(
                 std::cout << "Normals Loaded: ";
                 std::cout << Newobj.normalpath;
                 std::cout << "\n";
+                savematerial.normalMap = Newobj.normalMap;
             }
             if (prefix == "-Oarm") {
                 Object& Newobj = Objects.back();
@@ -214,6 +297,23 @@ int LoadProject(
                 std::cout << "ARM Loaded: ";
                 std::cout << Newobj.armpath;
                 std::cout << "\n";
+                savematerial.armMap = Newobj.armMap; //makes sure saved projects before Alpha 1.4 can still be saved in newer versions.
+                savematerial.id = Materials.size();
+                savematerial.name = Newobj.name + std::string("Material");
+                memcpy(savematerial.diffusepath, Newobj.diffusepath, sizeof(savematerial.diffusepath));
+                memcpy(savematerial.normalpath, Newobj.normalpath, sizeof(savematerial.normalpath));
+                memcpy(savematerial.armpath, Newobj.armpath, sizeof(savematerial.armpath));
+                Newobj.materialid = savematerial.id;
+                Materials.push_back(savematerial);
+            }
+            if (prefix == "-Omatid") {
+                Object& Newobj = Objects.back();
+                beforeAlpha14 = false;
+                ss >> Newobj.materialid;
+                Newobj.materialid -= 1; //since vectors start at 0 and the id starts at 1, you need to make sure that the unsigned int can start at 0 for the id.
+                Newobj.diffuseMap = Materials[Newobj.materialid].diffuseMap;
+                Newobj.normalMap = Materials[Newobj.materialid].normalMap;
+                Newobj.armMap = Materials[Newobj.materialid].armMap;
             }
             if (prefix == "-Oloc") {
                 Object& Newobj = Objects.back();
@@ -263,6 +363,9 @@ int LoadProject(
             }
             if (prefix == "-Campos") {
                 ss >> cam.position.x >> cam.position.y >> cam.position.z;
+            }
+            if (prefix == "-Camrot") {
+                ss >> cam.direction.x >> cam.direction.y >> cam.direction.z;
             }
             if (prefix == "-EOF") {
                 std::cout << "File ended!";

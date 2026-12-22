@@ -3,6 +3,7 @@
 #include "imgui/backends/imgui_impl_glfw.h"
 #include "glm/glm.hpp"
 #include "renman.h"
+#include "abstraction.h"
 #include "GUI.h"
 #include "renman.h"
 #include "objloader.h"
@@ -15,6 +16,7 @@
 #include <filesystem>
 #include "collisionman.h"
 #include "Camera.h"
+#include "imfilebrowser.h"
 
 BVHNode* BVHtree = nullptr;
 
@@ -31,6 +33,12 @@ bool vsync = false;
 bool launchgsm = false;
 bool changesettings = false;
 bool launchie = false;
+bool loadOBJ = false;
+bool loadFBX = false;
+bool loadNormals = false;
+bool loadARM = false;
+bool loadDiffuse = false;
+bool launchmaterialeditor = false;
 
 int winwidth;
 int winheight;
@@ -49,6 +57,7 @@ char armpath[256];
 char savepath[256];
 char savename[256];
 char objname[256];
+char matname[256] = "Material";
 
 int minx = -2;
 
@@ -64,8 +73,14 @@ std::vector<std::string> filenames;
 std::vector<std::string> copiedfilenames;
 std::vector<std::string> available_projects;
 std::vector<Object> copiedobjects;
+std::vector<Material> Materials;
 std::vector<int> loopedobj;
 std::vector<int> loopingobj;
+
+ImGui::FileBrowser Filething;
+ImGui::FileBrowser Materialbrowser;
+
+Material newmat;
 
 const char* items[] = {"Add OBJ", "More coming soon"};
 glm::vec3 LightColorlocal = glm::vec3(0.0f);
@@ -211,6 +226,18 @@ void GUI::earlyUpdate() {
             } else {
                 glfwSwapInterval(0);
             }
+            if (ImGui::Checkbox("Use Vulkan Renderer", &usevulkan)) {
+                std::cout << "WARNING USING UNSTABLE VULKAN RENDERER\n";
+                std::cout << "Risks may include:\n";
+                std::cout << "Primitive Renderer\n";
+                std::cout << "Updates coming late\n";
+                std::cout << "Code completely breaking\n";
+                std::cout << "Computer Crashes\n\n";
+            }
+            if (usevulkan == true) {
+                ImGui::Text("The Current Vulkan Renderer is not functional in this version.\nIt'll Just crash!");
+                ImGui::Text("WARNING VULKAN RENDERER IS UNSTABLE");
+            }
             if (ImGui::Button("Home")) {
                 page = 0;
             }
@@ -253,6 +280,10 @@ void GUI::Init(GLFWwindow* window, const char* glsl_version) {
     }
 
     io.ConfigFlags |= ImGuiConfigFlags_DockingEnable;
+
+    Filething.SetTitle("Select A File");
+    Materialbrowser.SetTitle("Select a material file");
+    Materialbrowser.SetTypeFilters({".png", ".jpg", ".jpeg", ".webp"});
 }
 
 void GUI::Shutdown() {
@@ -305,9 +336,24 @@ void GUI::Update(GLFWwindow* window, Camera& cam) {
                             filenames.clear();
                             Objects.clear();
                             SceneLights.clear(); //doesn't work??
+                            Materials.clear();
                             LoadProject(projectname.c_str(), filenames, cam);
                         }
                     }
+                    ImGui::EndMenu();
+                }
+                if (ImGui::BeginMenu("Object")) {
+                    if (ImGui::Button("OBJ File")) {
+                        Filething.SetTypeFilters({".obj"});
+                        loadOBJ = true;
+                        Filething.Open();
+                    }
+                    /*if (ImGui::Button("FBX File")) {
+                        loadFBX = true;
+                        std::cout << "LoadFBX == true\n";
+                        Filething.SetTypeFilters({".fbx"});
+                        Filething.Open();
+                    }*/
                     ImGui::EndMenu();
                 }
                 ImGui::EndMenu();
@@ -332,6 +378,28 @@ void GUI::Update(GLFWwindow* window, Camera& cam) {
             }
             if (ImGui::Button("Stop Playing")) {
                 launchie = false;
+            }
+            ImGui::EndMenu();
+        }
+        if (ImGui::BeginMenu("Add")) {
+            if (ImGui::BeginMenu("Object")) {
+                if (ImGui::Button("OBJ File")) {
+                    Filething.SetTypeFilters({".obj"});
+                    loadOBJ = true;
+                    Filething.Open();
+                }
+                /*if (ImGui::Button("FBX File")) {
+                    loadFBX = true;
+                    std::cout << "LoadFBX == true\n";
+                    Filething.SetTypeFilters({".fbx"});
+                    Filething.Open();
+                }*/
+                ImGui::Text("More File Formats Coming Soon!");
+                ImGui::EndMenu();
+            }
+            if (ImGui::Button("Material")) {
+                launchmaterialeditor = true;
+                //go to line 780 for implementation of material editor
             }
             ImGui::EndMenu();
         }
@@ -363,7 +431,7 @@ void GUI::Update(GLFWwindow* window, Camera& cam) {
                 ImGui::ColorEdit3("Ambient", &ambientlight[0]);
                 ImGui::ColorEdit3("Specular", &spec[0]);
                 if (ImGui::Button("Apply Settings")) {
-                    InitUniforms();
+                    InitializeUniforms();
                 }
                 if (ImGui::Button("Reset to Defaults")) {
                     reflectiveness = 30;
@@ -590,20 +658,18 @@ void GUI::Update(GLFWwindow* window, Camera& cam) {
                     ImGui::DragFloat3("Scale", &activeobj.scale.x, 0.1f);
                     ImGui::Text("Color/Texture");
                     ImGui::ColorEdit3("Base Color", &color.x);
-                    ImGui::InputText("Albedo", activeobj.diffusepath, sizeof(activeobj.diffusepath));
-                    if (ImGui::Button("Load Albedo")) {
-                        activeobj.diffuseMap = LoadTextures(activeobj.diffusepath, true);
-                        diffusechanged = true;
-                    }
-                    ImGui::InputText("Normal", activeobj.normalpath, sizeof(activeobj.normalpath));
-                    if (ImGui::Button("Load Normals")) {
-                        activeobj.normalMap = LoadTextures(activeobj.normalpath, false); //
-                        normalchanged = true;
-                    }
-                    ImGui::InputText("ARM Map (combine AO Roughness and Metallic)", activeobj.armpath, sizeof(activeobj.armpath));
-                    if (ImGui::Button("Load ARM")) {
-                        activeobj.armMap = LoadTextures(activeobj.armpath, false);
-                        armchanged = true;
+                    if (ImGui::BeginCombo("Material", Materials[activeobj.materialid].name.c_str())) {
+                        for (int j = 0; j < Materials.size(); j++) {
+                            ImGui::PushID(j);
+                            if (ImGui::Selectable(Materials[j].name.c_str())) {
+                                activeobj.diffuseMap = Materials[j].diffuseMap;
+                                activeobj.normalMap = Materials[j].normalMap;
+                                activeobj.armMap = Materials[j].armMap;
+                                activeobj.materialid = Materials[j].id;
+                            }
+                            ImGui::PopID();
+                        }
+                        ImGui::EndCombo();
                     }
                     if (ImGui::Button("Delete Object")) {
                         deleteobjects = true;
@@ -719,6 +785,105 @@ void GUI::Update(GLFWwindow* window, Camera& cam) {
     } else {
         ispasted = false;
     }
+
+    if (launchmaterialeditor == true) {
+        if (ImGui::Begin("Material Editor")) {
+            ImGui::InputText("Name", matname, sizeof(matname));
+            ImGui::NewLine();
+            ImGui::Text("Browse");
+            if (ImGui::Button("Albedo")) {
+                Materialbrowser.Open();
+                loadDiffuse = true;
+            }
+            if (ImGui::Button("Normals")) {
+                Materialbrowser.Open();
+                loadNormals = true;
+            }
+            if (ImGui::Button("ARM")) {
+                Materialbrowser.Open();
+                loadARM = true;
+            }
+            ImGui::NewLine();
+            ImGui::Separator();
+            ImGui::NewLine();
+            if (ImGui::Button("Load Texture")) {
+                Materials.push_back(newmat);
+            }
+            ImGui::End();
+        }
+    }
+
+    Filething.Display(); //display the filesystem if it opened
+
+    if (Filething.HasSelected()) {
+        std::cout << "Detected Choice on Object\n";
+        if (loadOBJ == true) {
+            std::string path = Filething.GetSelected().string();
+            positions.clear();
+            indices.clear();
+            uvs.clear();
+            normals.clear();
+            tangents.clear();
+
+            Hmodel.name = "Object" + std::to_string(Objects.size());
+
+            std::cout << "loading object vertices with objload\n" << std::endl;
+            Hmodel.vertexCount = objload(path.c_str(), positions, indices, uvs, normals, tangents);
+            Hmodel.vertices = positions;
+            Hmodel.indices = indices;
+            Hmodel.objtangents = tangents;
+            Hmodel.uvs = uvs;
+            Hmodel.normals = normals;
+            Hmodel.color = objectcolor;
+            Hmodel.id = Objects.size();
+
+            filenames.push_back(std::string(objfile));
+
+            std::cout << "Loading Object with OBJ" << std::endl;
+            CreateObjectWithOBJ(Hmodel);
+
+            Objects.push_back(Hmodel);
+
+            UpdateBuffers(Objects.back());
+            AABB(Hmodel);
+            std::cout << "Successfull! :D" << std::endl;
+            loadOBJ = false;
+        }
+        if (loadFBX == true) {
+            std::cout << "Attempting to load FBX File ";
+            std::string path = Filething.GetSelected().string();
+            fbxload(path.c_str());
+            loadFBX = false;
+        }
+        Filething.ClearSelected();
+    }
+
+    Materialbrowser.Display();
+    if (Materialbrowser.HasSelected()) {
+        if (loadARM == true) {
+            std::string path = Materialbrowser.GetSelected().string();
+            std::cout << "ARM Path: " << path << std::endl;
+            newmat.armMap = LoadTextures(path.c_str(), false);
+            loadARM = false;
+        }
+        if (loadNormals == true) {
+            std::string path = Materialbrowser.GetSelected().string();
+            std::cout << "Normal Path: " << path << std::endl;
+            newmat.normalMap = LoadTextures(path.c_str(), false);
+            loadNormals = false;
+        }
+        if (loadDiffuse == true) {
+            std::string path = Materialbrowser.GetSelected().string();
+            std::cout << "Diffuse Path: " << path << std::endl;
+            newmat.diffuseMap = LoadTextures(path.c_str(), true);
+            loadDiffuse = false;
+        }
+
+        newmat.id = Materials.size();
+
+        Materialbrowser.ClearSelected();
+    }
+
     waspasted = ispasted;
     wascopied = iscopied;
     guiloopnumber++;

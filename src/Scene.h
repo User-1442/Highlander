@@ -41,9 +41,24 @@ struct Object {
 
     unsigned int vertexCount;
     unsigned int id;
+    unsigned int materialid;
 
     glm::vec3 colmincoords = glm::vec3(0.0f);
     glm::vec3 colmaxcoords = glm::vec3(0.0f);
+};
+
+struct Material {
+    std::string name;
+
+    GLuint diffuseMap;
+    GLuint normalMap;
+    GLuint armMap;
+
+    char diffusepath[256] = "\0";
+    char normalpath[256] = "\0";
+    char armpath[256] = "\0";
+
+    unsigned int id;
 };
 
 extern std::vector<glm::vec3> Playervertices;
@@ -61,3 +76,4 @@ struct Light {
 
 extern std::vector<Light> SceneLights;
 extern std::vector<Object> Objects;
+extern std::vector<Material> Materials;

@@ -15,6 +15,9 @@ void CreateObjectWithOBJ(Object& obj);
 void Applysettings();
 void Modelparser();
 
+void InitVulkan(GLFWwindow* window, int width, int height);
+void VulkanLoop(GLFWwindow* window, GLuint width, GLuint height, Camera& cam);
+
 void calculategaussian(float blurstrength, int minx);
 
 int LoadTextures(const char* Texturelocation, bool isSRGB);

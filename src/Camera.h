@@ -19,6 +19,7 @@ class Camera
         double xpos, ypos;
         glm::mat4 ViewMatrix;
         glm::vec3 position;
+        glm::vec3 direction;
     protected:
     private:
         // horizontal angle : toward -Z

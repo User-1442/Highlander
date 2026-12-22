@@ -8,6 +8,7 @@
 #include <string>
 #include <vector>
 #include "Saveman.h"
+#include "abstraction.h"
 
 GLuint width = 1920;
 GLuint height = 1080;
@@ -18,7 +19,7 @@ int main() {
     winwidth = width;
     winheight = height;
     //Window CLASS
-    winman initwindow(width, height, "Alpha 1.3");
+    winman initwindow(width, height, "Alpha 1.4");
     GUI initgui;
     initwindow.Update();
     if (!gladLoadGL()) {
@@ -41,12 +42,12 @@ int main() {
     }
     width = winwidth;
     height = winheight;
-    winman Window(width, height, "Alpha 1.3");
+    winman Window(width, height, "Alpha 1.4");
     GUI gui;
     Window.Update();
-    InitOpenGL(Window.GetWindow(), width, height);
+    InitRenderer(Window.GetWindow(), width, height);
     Camera cam(Window.GetWindow());
-    InitUniforms();
+    InitializeUniforms();
     gui.Init(Window.GetWindow(), "#version 420");
     if (lodproj == true) {
         std::cout << "Loading: " << outprojectname << "\n" << std::endl;
@@ -61,7 +62,7 @@ int main() {
         gui.StartFrame();
         Window.Update();
         cam.Update(Window.GetWindow());
-        OpenGLLoop(Window.GetWindow(), width, height, cam);
+        RenderLoop(Window.GetWindow(), width, height, cam);
         gui.Update(Window.GetWindow(), cam);
         gui.rout();
         glfwSwapBuffers(Window.GetWindow());

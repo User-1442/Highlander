@@ -5,6 +5,7 @@
 #include <vector>
 #include <string>
 #include "objloader.h"
+#include "Scene.h"
 #include <unordered_map>
 #include <assimp/Importer.hpp>
 #include <assimp/scene.h>
@@ -16,6 +17,7 @@ std::vector<glm::vec2> uvs;
 std::vector<glm::vec3> normals;
 
 Assimp::Importer objimporter;
+Assimp::Importer fbximporter;
 
 struct Vertex {
     glm::vec3 position;
@@ -86,9 +88,7 @@ int objload(
     aiProcess_Triangulate |
     aiProcess_CalcTangentSpace |
     aiProcess_JoinIdenticalVertices |
-    aiProcess_FlipUVs //makes sure textures aren't spidey boi flipped upside down
-
-    );
+    aiProcess_FlipUVs);//makes sure textures aren't spidey boi flipped upside down
 
     Vertex Mesh;
 
@@ -134,4 +134,48 @@ int objload(
     }
 
     return out_indices.size();
+}
+
+void ProcessNode(const aiScene* scene, aiNode* Node) {
+    std::cout << "Processing Node For FBX File\n";
+    for (int i = 0; i < Node->mNumMeshes; i++) {
+        Vertex Mesh;
+        Object obj;
+        unsigned int meshIndex = Node->mMeshes[i];
+        aiMesh* mesh = scene->mMeshes[meshIndex];
+        for (int j = 0; j < mesh->mNumVertices; j++) {
+            Mesh.position.x = mesh->mVertices[j].x;
+            Mesh.position.y = mesh->mVertices[j].y;
+            Mesh.position.z = mesh->mVertices[j].z;
+            obj.vertices.push_back(Mesh.position);
+            Mesh.normal.x = mesh->mNormals[j].x;
+            Mesh.normal.y = mesh->mNormals[j].y;
+            Mesh.normal.z = mesh->mNormals[j].z;
+            obj.normals.push_back(Mesh.normal);
+            Mesh.vtangents.x = mesh->mTangents[j].x;
+            Mesh.vtangents.y = mesh->mTangents[j].y;
+            Mesh.vtangents.z = mesh->mTangents[j].z;
+            obj.objtangents.push_back(Mesh.vtangents);
+        }
+        Objects.push_back(obj);
+    }
+    for (int i = 0; i < Node->mNumChildren; i++) {
+        ProcessNode(scene, Node->mChildren[i]);
+    }
+}
+
+int fbxload(const char* filename) {
+    std::cout << filename << std::endl;
+    const aiScene* scene = fbximporter.ReadFile(filename,
+        aiProcess_CalcTangentSpace |
+        aiProcess_Triangulate |
+        aiProcess_JoinIdenticalVertices |
+        aiProcess_FlipUVs |
+        aiProcess_MakeLeftHanded);
+    if (scene == nullptr) {
+        std::cout << "ERROR::COULDN'T::LOAD::FILE\n";
+        return 0;
+    }
+    ProcessNode(scene, scene->mRootNode);
+    return 1;
 }

@@ -21,6 +21,8 @@
 #include "GUI.h"
 #include <vector>
 #include <cmath>
+#include "vulkan/vulkan.hpp"
+#include "vulkan/vulkan_raii.hpp"
 
 #ifndef GL_COMPRESSED_RGBA_S3TC_DXT1_EXT
 #define GL_COMPRESSED_RGBA_S3TC_DXT1_EXT 0x83F1
@@ -325,7 +327,7 @@ void InitOpenGL(GLFWwindow* window, int width, int height) {
 
     // set the filtering for the depth
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
 
     glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, depthTexture, 0);
 
@@ -770,6 +772,7 @@ void OpenGLLoop(GLFWwindow* window, GLuint width, GLuint height, Camera& cam) {
 
     glActiveTexture(GL_TEXTURE1);
     glBindTexture(GL_TEXTURE_2D, depthTexture);
+    glGenerateMipmap(GL_TEXTURE_2D);
     glUniform1i(depthTexturev, 1);
 
     glActiveTexture(GL_TEXTURE2);
@@ -834,4 +837,24 @@ void OpenGLLoop(GLFWwindow* window, GLuint width, GLuint height, Camera& cam) {
     loopnumber++;
     double deltatime = startTime - EndTime;
     FPS = std::round(1.0/deltatime);
+}
+
+/*
+BELOW IS THE CODE FOR THE HIGHLY EXPERIMENTAL VULKAN VERSION OF HIGHLANDER CALLED HIGHLANDER AERIAL
+*/
+
+void createInstance() {
+
+}
+
+void InitVulkan(GLFWwindow* window, int width, int height) {
+
+}
+
+void Vulkancleanup() {
+
+}
+
+void VulkanLoop(GLFWwindow* window, int width, int height) {
+    Vulkancleanup();
 }

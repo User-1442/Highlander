@@ -16,4 +16,6 @@ int objload(
     std::vector<glm::vec3>& out_normals,
     std::vector<glm::vec3>& out_tangents
 );
+
+int fbxload(const char* filename);
 //new function with the EBO variables :D
