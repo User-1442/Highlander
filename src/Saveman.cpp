@@ -24,6 +24,8 @@ bool beforeAlpha14 = false;
 bool nocoldef = true;
 
 Material savematerial;
+Animation saveanim;
+Keyframe savekeyframe;
 
 int SaveProject(
     char* projectname,
@@ -57,7 +59,26 @@ int SaveProject(
 
     ofstream Project(std::string("./") + projectname + "/" + projectname + ".Highlander", std::ios::trunc);
 
-    Project << "Highlander TBSS 1.2.1\n";
+    Project << "Highlander TBSS 1.3\n";
+
+    for (int i = 0; i < Animations.size(); i++) {
+        Project << std::string("-STAnim ") << Animations[i].name << "\n";
+        Project << std::string("-STAnimlength ") << std::to_string(Animations[i].length) << "\n";
+        Project << std::string("-STAnimid ") << std::to_string(i) << "\n";
+        Project << std::string("-STAnimrep ") << std::to_string(Animations[i].repeating) << "\n";
+        Project << std::string("-STAnimstartontrigger ") << std::to_string(Animations[i].ontrigger) << "\n";
+        for (int j = 0; j < Animations[i].Content.size(); j++) {
+            Keyframe& activekeyframe = Animations[i].Content[j];
+            Project << std::string("-STkf ") << activekeyframe.name << "\n";
+            Project << std::string("-STkfloc ") << std::to_string(activekeyframe.pos.x) + " " + std::to_string(activekeyframe.pos.y) + " " + std::to_string(activekeyframe.pos.z) << "\n";
+            Project << std::string("-STkfrot ") << std::to_string(activekeyframe.rotation.x) + " " + std::to_string(activekeyframe.rotation.y) + " " + std::to_string(activekeyframe.rotation.z) << "\n";
+            Project << std::string("-STkfsca ") << std::to_string(activekeyframe.scale.x) + " " + std::to_string(activekeyframe.scale.y) + " " + std::to_string(activekeyframe.scale.z) << "\n";
+            Project << std::string("-STkflin ") << activekeyframe.linear << "\n";
+            Project << std::string("-STkfsmooth ") << activekeyframe.smooth << "\n";
+            Project << std::string("-STkftickid ") << activekeyframe.tickid << "\n";
+        }
+        Project << std::string("-EOA\n");
+    }
 
     for (int i = 0; i < Materials.size(); i++) {
         std::cout << "Attempting to save: " << Materials[i].name << "\n" << std::endl;
@@ -127,6 +148,8 @@ int SaveProject(
                 Project << std::string(std::string("-Oname ") + "Object[" + std::to_string(i) + "]\n");
             }
             Project << std::string("-Omatid ") + std::to_string(obj.materialid + 1) + "\n";
+            Project << std::string("-Oanimated ") + std::to_string(obj.animated) + "\n";
+            Project << std::string("-Oanimid ") + std::to_string(obj.animationid) + "\n";
             Project << std::string("-Ocol ") + std::to_string(obj.color.x) + " " + std::to_string(obj.color.y) + " " + std::to_string(obj.color.z) + "\n";
             Project << std::string("-Oloc ") + std::to_string(obj.position.x) + " " + std::to_string(obj.position.y) + " " + std::to_string(obj.position.z) + "\n";
             Project << std::string("-Orot ") + std::to_string(obj.rotation.x) + " " + std::to_string(obj.rotation.y) + " " + std::to_string(obj.rotation.z) + "\n";
@@ -175,6 +198,7 @@ int LoadProject(
     if (Project.is_open()) {
         filenames.clear();
         Objects.clear();
+        Animations.clear();
         std::string line;
         std::cout << "Highlander Project Loading!\n";
         int objcout = 0;
@@ -183,6 +207,52 @@ int LoadProject(
             std::stringstream ss(line);
             std::string prefix;
             ss >> prefix;
+            if (prefix == "-STAnim") {
+                ss >> saveanim.name;
+            }
+            if (prefix == "-STAnimlength") {
+                ss >> saveanim.length;
+            }
+            if (prefix == "-STAnimid") {
+                ss >> saveanim.id;
+            }
+            if (prefix == "-STAnimrep") {
+                ss >> saveanim.repeating;
+            }
+            if (prefix == "-STAnimstartontrigger") {
+                ss >> saveanim.ontrigger;
+            }
+            if (prefix == "-STkf") {
+                ss >> savekeyframe.name;
+                saveanim.Content.push_back(savekeyframe);
+            }
+            if (prefix == "-STkfloc") {
+                Keyframe& currentkeyframe = saveanim.Content.back();
+                ss >> currentkeyframe.pos.x >> currentkeyframe.pos.y >> currentkeyframe.pos.z;
+            }
+            if (prefix == "-STkfrot") {
+                Keyframe& currentkeyframe = saveanim.Content.back();
+                ss >> currentkeyframe.rotation.x >> currentkeyframe.rotation.y >> currentkeyframe.rotation.z;
+            }
+            if (prefix == "-STkfsca") {
+                Keyframe& currentkeyframe = saveanim.Content.back();
+                ss >> currentkeyframe.scale.x >> currentkeyframe.scale.y >> currentkeyframe.scale.z;
+            }
+            if (prefix == "-STkflin") {
+                Keyframe& currentkeyframe = saveanim.Content.back();
+                ss >> currentkeyframe.linear;
+            }
+            if (prefix == "-STkfsmooth") {
+                Keyframe& currentkeyframe = saveanim.Content.back();
+                ss >> currentkeyframe.smooth;
+            }
+            if (prefix == "-STkftickid") {
+                Keyframe& currentkeyframe = saveanim.Content.back();
+                ss >> currentkeyframe.tickid;
+            }
+            if (prefix == "-EOA") {
+                Animations.push_back(saveanim);
+            }
             if (prefix == "-Matname") {
                 ss >> savematerial.name;
             }
@@ -254,6 +324,7 @@ int LoadProject(
                 filenames.push_back(objstring);
                 objcout++;
                 Newobj.id = objcout;
+                std::cout << std::string("New Objects vector size: ") << std::to_string(Objects.size());
             }
             if (prefix == "-Oname") {
                 std::cout << "Loading Obj Name\n";
@@ -337,6 +408,14 @@ int LoadProject(
             if (prefix == "-Ocolmax") {
                 Object& Newobj = Objects.back();
                 ss >> Newobj.colmaxcoords.x >> Newobj.colmaxcoords.y >> Newobj.colmaxcoords.z;
+            }
+            if (prefix == "-Oanimated") {
+                Object& Newobj = Objects.back();
+                ss >> Newobj.animated;
+            }
+            if (prefix == "-Oanimid") {
+                Object& Newobj = Objects.back();
+                ss >> Newobj.animationid;
             }
             if (prefix == "-Ocolen") {
                 Object& Newobj = Objects.back();

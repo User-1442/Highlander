@@ -13,7 +13,6 @@
 extern bool starteditor;
 extern bool lodproj;
 extern bool changesettings;
-extern bool launchie;
 extern int winwidth;
 extern int winheight;
 extern int graphicsquality;
@@ -22,10 +21,11 @@ extern float gravity;
 
 extern float farplane;
 
-extern BVHNode* BVHtree;
-
 extern std::string outprojectname;
 extern std::vector<std::string> filenames;
+
+extern BVHNode* BVHtree; //for collisions
+extern BVHNode* DynamicBVHtree;
 
 class GUI
 {

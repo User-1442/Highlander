@@ -4,6 +4,7 @@
 #include <iostream>
 #include <algorithm>
 #include "Scene.h"
+#include "global.h"
 #include "GUI.h"
 
 float playerspeed = 3.0f;
@@ -77,7 +78,7 @@ int longestAxis(glm::vec3 mincoords, glm::vec3 maxcoords) {
     }
 }
 
-BVHNode* BuildBVH(std::vector<Object>& Objectlist) {
+BVHNode* BuildBVH(std::vector<Object>& Objectlist, bool dynamic) {
     std::cout << "Building BVH Tree \n";
     std::vector<Object> Leftlist;
     std::vector<Object> Rightlist;
@@ -85,31 +86,63 @@ BVHNode* BuildBVH(std::vector<Object>& Objectlist) {
     node->minbounds = Objectlist[0].colmincoords + Objectlist[0].position;
     node->maxbounds = Objectlist[0].colmaxcoords + Objectlist[0].position;
 
-    for (int i = 0; i < Objectlist.size(); i++) {
-        glm::vec3 worldcolmin = Objectlist[i].colmincoords + Objectlist[i].position;
-        glm::vec3 worldcolmax = Objectlist[i].colmaxcoords + Objectlist[i].position;
-        if (worldcolmin.x < node->minbounds.x) {
-            node->minbounds.x = worldcolmin.x;
+    if (dynamic == false) {
+        for (int i = 0; i < Objectlist.size(); i++) {
+            if (Objectlist[i].animated == false) {
+                glm::vec3 worldcolmin = Objectlist[i].colmincoords + Objectlist[i].position;
+                glm::vec3 worldcolmax = Objectlist[i].colmaxcoords + Objectlist[i].position;
+                if (worldcolmin.x < node->minbounds.x) {
+                    node->minbounds.x = worldcolmin.x;
+                }
+                if (worldcolmin.y < node->minbounds.y) {
+                    node->minbounds.y = worldcolmin.y;
+                }
+                if (worldcolmin.z < node->minbounds.z) {
+                    node->minbounds.z = worldcolmin.z;
+                }
+                if (worldcolmax.x > node->maxbounds.x) {
+                    node->maxbounds.x = worldcolmax.x;
+                }
+                if (worldcolmax.y > node->maxbounds.y) {
+                    node->maxbounds.y = worldcolmax.y;
+                }
+                if (worldcolmax.z > node->maxbounds.z) {
+                    node->maxbounds.z = worldcolmax.z;
+                }
+            }
         }
-        if (worldcolmin.y < node->minbounds.y) {
-            node->minbounds.y = worldcolmin.y;
+    } else {
+        for (int i = 0; i < Objectlist.size(); i++) {
+            if (Objectlist[i].animated == true) {
+                glm::vec3 worldcolmin = Objectlist[i].colmincoords + Objectlist[i].position;
+                glm::vec3 worldcolmax = Objectlist[i].colmaxcoords + Objectlist[i].position;
+                if (worldcolmin.x < node->minbounds.x) {
+                    node->minbounds.x = worldcolmin.x;
+                }
+                if (worldcolmin.y < node->minbounds.y) {
+                    node->minbounds.y = worldcolmin.y;
+                }
+                if (worldcolmin.z < node->minbounds.z) {
+                    node->minbounds.z = worldcolmin.z;
+                }
+                if (worldcolmax.x > node->maxbounds.x) {
+                    node->maxbounds.x = worldcolmax.x;
+                }
+                if (worldcolmax.y > node->maxbounds.y) {
+                    node->maxbounds.y = worldcolmax.y;
+                }
+                if (worldcolmax.z > node->maxbounds.z) {
+                    node->maxbounds.z = worldcolmax.z;
+                }
+            }
         }
-        if (worldcolmin.z < node->minbounds.z) {
-            node->minbounds.z = worldcolmin.z;
-        }
-        if (worldcolmax.x > node->maxbounds.x) {
-            node->maxbounds.x = worldcolmax.x;
-        }
-        if (worldcolmax.y > node->maxbounds.y) {
-            node->maxbounds.y = worldcolmax.y;
-        }
-        if (worldcolmax.z > node->maxbounds.z) {
-            node->maxbounds.z = worldcolmax.z;
-        }
+        node->maxbounds += glm::vec3(0.5); //padding for small animations
+        node->minbounds -= glm::vec3(0.5);
     }
 
     if (Objectlist.size() == 1) {
         node->nodeobjectid = Objectlist[0].id;
+        Objects[node->nodeobjectid].leafnode = node;
         return node;
     }
 
@@ -117,39 +150,47 @@ BVHNode* BuildBVH(std::vector<Object>& Objectlist) {
 
     if (axis == 0) {
         for (int i = 0; i < Objectlist.size(); i++) {
-            float midpoint = (node->minbounds.x + node->maxbounds.x) / 2.0;
-            if (Objectlist[i].position.x < midpoint) {
-                Leftlist.push_back(Objectlist[i]);
-            } else {
-                Rightlist.push_back(Objectlist[i]);
+            if (Objectlist[i].animated == dynamic) {
+                float midpoint = (node->minbounds.x + node->maxbounds.x) / 2.0;
+                if (Objectlist[i].position.x < midpoint) {
+                    Leftlist.push_back(Objectlist[i]);
+                } else {
+                    Rightlist.push_back(Objectlist[i]);
+                }
             }
         }
     }
     if (axis == 1) {
         for (int i = 0; i < Objectlist.size(); i++) {
-            float midpoint = (node->minbounds.y + node->maxbounds.y) / 2.0;
-            if (Objectlist[i].position.y < midpoint) {
-                Leftlist.push_back(Objectlist[i]);
-            } else {
-                Rightlist.push_back(Objectlist[i]);
+            if (Objectlist[i].animated == dynamic) {
+                float midpoint = (node->minbounds.y + node->maxbounds.y) / 2.0;
+                if (Objectlist[i].position.y < midpoint) {
+                    Leftlist.push_back(Objectlist[i]);
+                } else {
+                    Rightlist.push_back(Objectlist[i]);
+                }
             }
         }
     }
 
     if (axis == 2) {
         for (int i = 0; i < Objectlist.size(); i++) {
-            float midpoint = (node->minbounds.z + node->maxbounds.z) / 2.0;
-            if (Objectlist[i].position.z < midpoint) {
-                Leftlist.push_back(Objectlist[i]);
-            } else {
-                Rightlist.push_back(Objectlist[i]);
+            if (Objectlist[i].animated == dynamic) {
+                float midpoint = (node->minbounds.z + node->maxbounds.z) / 2.0;
+                if (Objectlist[i].position.z < midpoint) {
+                    Leftlist.push_back(Objectlist[i]);
+                } else {
+                    Rightlist.push_back(Objectlist[i]);
+                }
             }
         }
     }
 
     if (Leftlist.size() != 0 && Rightlist.size() != 0) {
-        node->leftchild = BuildBVH(Leftlist);
-        node->rightchild = BuildBVH(Rightlist);
+        node->leftchild = BuildBVH(Leftlist, dynamic);
+        node->leftchild->parent = node;
+        node->rightchild = BuildBVH(Rightlist, dynamic);
+        node->rightchild->parent = node;
         std::cout << "Children properly populated \n";
     } else {
        Leftlist.clear();
@@ -161,8 +202,10 @@ BVHNode* BuildBVH(std::vector<Object>& Objectlist) {
                 Rightlist.push_back(Objectlist[i]);
             }
        }
-       node->rightchild = BuildBVH(Rightlist);
-       node->leftchild = BuildBVH(Leftlist);
+       node->rightchild = BuildBVH(Rightlist, dynamic);
+       node->rightchild->parent = node;
+       node->leftchild = BuildBVH(Leftlist, dynamic);
+       node->leftchild->parent = node;
     }
     return node;
 }
@@ -188,13 +231,6 @@ glm::vec3 find_elipse_support(glm::vec3 d, glm::vec3 position) {
     glm::vec3 support = (numerator / denominator) + position;
     return support;
 }
-
-/*bool simplexsolver(std::vector<glm::vec3> simplex) {
-    bool iscolliding;
-    if (simplex.size() != 4) {
-        iscolliding = false;
-    }
-}*/
 
 bool Originchecker(std::vector<glm::vec3>& simplex, glm::vec3& Dir) {
     bool stilltrue = true;
@@ -408,7 +444,7 @@ glm::vec3 EPA(std::vector<glm::vec3> shape_p, std::vector<glm::vec3> shape_q, gl
         }
 
         if (faces.empty() == true || polynormals.empty() == true || newfaces.empty() == true) {
-            launchie = false;
+            launchie.store(false);
             return glm::vec3(0.0f, 0.0f, 0.0f);
         }
         faces = newfaces;
@@ -480,7 +516,79 @@ bool GJK(std::vector<glm::vec3> shape_p, std::vector<glm::vec3> shape_q, glm::ve
     return false;
 }
 
-bool detectcollision(glm::vec3& position, BVHNode* node) {
+int modifyBVH(BVHNode* node) {
+    BVHNode* rightchild = node->rightchild;
+    BVHNode* leftchild = node->leftchild;
+    BVHNode* parent = node->parent;
+    if (node->nodeobjectid != -1) { //leaf node
+        Object& activeobj = Objects[node->nodeobjectid];
+        glm::vec3 actualcolmincoords = glm::vec3(FLT_MAX);
+        glm::vec3 actualcolmaxcoords = glm::vec3(-FLT_MAX);
+        std::vector<glm::vec3> AABB_bounding;
+        AABB_bounding.push_back(activeobj.colmincoords);
+        AABB_bounding.push_back(glm::vec3(activeobj.colmaxcoords.x, activeobj.colmincoords.y, activeobj.colmincoords.z));
+        AABB_bounding.push_back(glm::vec3(activeobj.colmincoords.x, activeobj.colmaxcoords.y, activeobj.colmincoords.z));
+        AABB_bounding.push_back(glm::vec3(activeobj.colmaxcoords.x, activeobj.colmaxcoords.y, activeobj.colmincoords.z));
+        AABB_bounding.push_back(glm::vec3(activeobj.colmincoords.x, activeobj.colmincoords.y, activeobj.colmaxcoords.z));
+        AABB_bounding.push_back(glm::vec3(activeobj.colmaxcoords.x, activeobj.colmincoords.y, activeobj.colmaxcoords.z));
+        AABB_bounding.push_back(glm::vec3(activeobj.colmincoords.x, activeobj.colmaxcoords.y, activeobj.colmaxcoords.z));
+        AABB_bounding.push_back(activeobj.colmaxcoords);
+        for (int i = 0; i < AABB_bounding.size(); i++) {
+            glm::vec3 localmax = glm::vec3(Models[node->nodeobjectid] * glm::vec4(AABB_bounding[i], 1.0f));
+            glm::vec3 localmin = glm::vec3(Models[node->nodeobjectid] * glm::vec4(AABB_bounding[i], 1.0f));
+            actualcolmincoords = glm::vec3(std::min(actualcolmincoords.x, localmin.x), std::min(actualcolmincoords.y, localmin.y), std::min(actualcolmincoords.z, localmin.z));
+            actualcolmaxcoords = glm::vec3(std::max(actualcolmaxcoords.x, localmax.x), std::max(actualcolmaxcoords.y, localmax.y), std::max(actualcolmaxcoords.z, localmax.z));
+        }
+        node->minbounds = actualcolmincoords - glm::vec3(0.5f);
+        node->maxbounds = actualcolmaxcoords + glm::vec3(0.5f);
+        if (parent != nullptr) {
+            modifyBVH(parent);
+        }
+    } else { //not a leaf node
+        bool neglectrightchild = false;
+        bool neglectleftchild = false;
+        glm::vec3 leftchildmin = glm::vec3(FLT_MAX);
+        glm::vec3 rightchildmin = glm::vec3(FLT_MAX);
+        glm::vec3 leftchildmax = glm::vec3(-FLT_MAX);
+        glm::vec3 rightchildmax = glm::vec3(-FLT_MAX);
+        if (rightchild == nullptr) {
+            neglectrightchild = true;
+        }
+        if (leftchild == nullptr) {
+            neglectleftchild = true;
+        }
+        if (!neglectleftchild) {
+            leftchildmin = leftchild->minbounds;
+            leftchildmax = leftchild->maxbounds;
+        }
+        if (!neglectrightchild) {
+            rightchildmin = rightchild->minbounds;
+            rightchildmax = rightchild->maxbounds;
+        }
+        if (!neglectleftchild && !neglectrightchild) {
+            node->minbounds = glm::vec3(std::min(leftchildmin.x, rightchildmin.x), std::min(leftchildmin.y, rightchildmin.y), std::min(leftchildmin.z, rightchildmin.z));
+            node->maxbounds = glm::vec3(std::max(leftchildmax.x, rightchildmax.x), std::max(leftchildmax.y, rightchildmax.y), std::max(leftchildmax.z, rightchildmax.z));
+            if (parent != nullptr) {
+                modifyBVH(parent);
+            }
+        } else if (!neglectleftchild) {
+            node->minbounds = leftchildmin;
+            node->maxbounds = leftchildmax;
+            if (parent != nullptr) {
+                modifyBVH(parent);
+            }
+        } else if (!neglectrightchild) {
+            node->minbounds = rightchildmin;
+            node->maxbounds = rightchildmax;
+            if (parent != nullptr) {
+                modifyBVH(parent);
+            }
+        }
+    }
+    return 0;
+}
+
+bool detectcollision(glm::vec3& position, BVHNode* node) { //Reads from Objects list so may not be thread safe currently
     bool coldetected = false;
     std::vector<glm::vec3> worldspacevectors;
     glm::vec3 newposition = position;

@@ -12,6 +12,7 @@ class Camera
         virtual ~Camera();
         void Update(GLFWwindow* window);
         void processMouseMovement(double xoffset, double yoffset);
+        void HandleInput(GLFWwindow* window);
         void Updateviewmatrix();
         void scroll_callback(GLFWwindow* window, double xoffset, double yoffset);
         float initialFoV = 45.0f;

@@ -14,11 +14,16 @@
 #include "Saveman.h"
 #include <cstring>
 #include <filesystem>
+#include <atomic>
 #include "collisionman.h"
 #include "Camera.h"
 #include "imfilebrowser.h"
+#include "ticksys.h"
+#include "global.h"
+#include "animan.h"
 
 BVHNode* BVHtree = nullptr;
+BVHNode* DynamicBVHtree = nullptr;
 
 namespace fs = std::filesystem;
 
@@ -32,20 +37,34 @@ bool ispasted = false;
 bool vsync = false;
 bool launchgsm = false;
 bool changesettings = false;
-bool launchie = false;
 bool loadOBJ = false;
 bool loadFBX = false;
 bool loadNormals = false;
 bool loadARM = false;
 bool loadDiffuse = false;
 bool launchmaterialeditor = false;
+bool launchanimationmanager = false;
+
+bool repeatanimation = false;
+bool startontrigger = false;
+
+int animationhours = 0;
+int animationminutes = 0;
+int animationseconds = 0;
+int activeanimation = -1;
+int activekeyframe = -1;
+
+unsigned int codemode = 0;
+
+char animname[256] = "\0";
+char keyframename[256] = "\0";
 
 int winwidth;
 int winheight;
 
 int page = 0;
 int gsmpage = 0;
-int graphicsquality = 2;
+int graphicsquality = 4;
 
 float farplane = 100;
 float gravity = 4.0f;
@@ -74,6 +93,7 @@ std::vector<std::string> copiedfilenames;
 std::vector<std::string> available_projects;
 std::vector<Object> copiedobjects;
 std::vector<Material> Materials;
+std::vector<Animation> Animations;
 std::vector<int> loopedobj;
 std::vector<int> loopingobj;
 
@@ -86,6 +106,15 @@ const char* items[] = {"Add OBJ", "More coming soon"};
 glm::vec3 LightColorlocal = glm::vec3(0.0f);
 int current_item_index = 0;
 glm::vec3 objectcolor = glm::vec3(1.0f, 1.0f, 1.0f);
+
+glm::vec3 keyframepos = glm::vec3(0.0f);
+glm::vec3 keyframerot = glm::vec3(0.0f);
+glm::vec3 keyframesca = glm::vec3(1.0f);
+
+int keyframetickid = 0;
+
+bool keyframeislinear = false;
+
 
 void GUI::earlyInit(GLFWwindow* window) {
     IMGUI_CHECKVERSION();
@@ -234,6 +263,7 @@ void GUI::earlyUpdate() {
                 std::cout << "Code completely breaking\n";
                 std::cout << "Computer Crashes\n\n";
             }
+            ImGui::Checkbox("Multithreading (HIGHLY RECOMMENDED)", &multithreading); //let the user choose if they want a terrible version of the engine
             if (usevulkan == true) {
                 ImGui::Text("The Current Vulkan Renderer is not functional in this version.\nIt'll Just crash!");
                 ImGui::Text("WARNING VULKAN RENDERER IS UNSTABLE");
@@ -368,16 +398,26 @@ void GUI::Update(GLFWwindow* window, Camera& cam) {
         }
         if (ImGui::BeginMenu("Test")) {
             if (ImGui::Button("Lauch in editor")) {
+                std::cout << std::string("Objects Size Before Calculations: ") << std::to_string(Objects.size()) << std::endl;
                 for (int i = 0; i < Objects.size(); i++) {
                     Object& obj = Objects[i];
                     obj.id = i;
                     AABB(obj);
                 }
-                BVHtree = BuildBVH(Objects);
-                launchie = true;
+                if (multithreading == true) {
+                    sortallkeyframes();
+                }
+                BVHtree = BuildBVH(Objects, false);
+                DynamicBVHtree = BuildBVH(Objects, true);
+                launchie.store(true);
             }
             if (ImGui::Button("Stop Playing")) {
-                launchie = false;
+                launchie.store(false);
+                if (GLOBAL_THREADSAFE_ID.load(std::memory_order_relaxed) == 0) {
+                    animationsareordered2 = false;
+                } else {
+                    animationsareordered1 = false;
+                }
             }
             ImGui::EndMenu();
         }
@@ -408,6 +448,9 @@ void GUI::Update(GLFWwindow* window, Camera& cam) {
             if (ImGui::Button("Material")) {
                 launchmaterialeditor = true;
                 //go to line 780 for implementation of material editor
+            }
+            if (ImGui::Button("Animation")) {
+                launchanimationmanager = true;
             }
             ImGui::EndMenu();
         }
@@ -512,7 +555,15 @@ void GUI::Update(GLFWwindow* window, Camera& cam) {
                 ImGui::Text("Render Loop FPS: %.2f", FPS);
                 ImGui::Separator();
                 ImGui::Text("Active CameraPos");
-                ImGui::Text("X: %.2f, Y: %.2f, Z: %.2f", cam.position.x, cam.position.y, cam.position.z);
+                glm::vec3 camerasnappos = (GLOBAL_THREADSAFE_ID.load(std::memory_order_relaxed) == 0) ? campos1 : campos2;
+                ImGui::Text("X: %.2f, Y: %.2f, Z: %.2f", camerasnappos.x, camerasnappos.y, camerasnappos.z);
+                ImGui::Separator();
+                ImGui::Text("Tick Management");
+                int currentthing = currentick.load(memory_order_relaxed);
+                ImGui::Text("Current Tick: %d", currentthing);
+                int activethreadcount = activethreads.load(memory_order_relaxed);
+                ImGui::Text("Thread Count: %d", activethreadcount);
+                ImGui::Text("Available Threads: %d", threadcount);
                 if (ImGui::Button("Back")) {
                     gsmpage = 0;
                 }
@@ -621,6 +672,21 @@ void GUI::Update(GLFWwindow* window, Camera& cam) {
                     if (!activeobj.materialid) {
                         activeobj.materialid = 0;
                     }
+                    ImGui::Text("More Configuration Settings");
+                    ImGui::Checkbox("Collision", &activeobj.collision);
+                    ImGui::Checkbox("Animated", &activeobj.animated);
+                    if (activeobj.animated == true) {
+                        if (ImGui::BeginCombo("Active Animation", "Active Animation")) {
+                            for (int i = 0; i < Animations.size(); i++) {
+                                ImGui::PushID(i);
+                                if (ImGui::Selectable(Animations[i].name.c_str())) {
+                                    activeobj.animationid = i;
+                                }
+                                ImGui::PopID();
+                            }
+                        ImGui::EndCombo();
+                        }
+                    }
                     if (Materials.size() != 0 && activeobj.materialid < Materials.size()) {
                         if (ImGui::BeginCombo("Material", Materials[activeobj.materialid].name.c_str())) {
                             for (int j = 0; j < Materials.size(); j++) {
@@ -711,13 +777,144 @@ void GUI::Update(GLFWwindow* window, Camera& cam) {
                 ImGui::EndTabItem();
             }
                 };
-
+                ImGui::EndTabBar();
+                ImGui::End();
             }
-        ImGui::EndTabBar();
+    if (ImGui::Begin("Code Console", nullptr, ImGuiWindowFlags_MenuBar)) {
+        if (ImGui::BeginMenuBar()) {
+            if (ImGui::BeginMenu("Mode")) {
+                if (ImGui::Button("Animation Editor")) {
+                    codemode = 0;
+                }
+                if (ImGui::Button("Code Editor")) {
+                    codemode = 1;
+                }
+                ImGui::EndMenu();
+            }
+            if (ImGui::BeginMenu("Add")) {
+                if (ImGui::Button("Animation")) {
+                    launchanimationmanager = true;
+                    // go to line 754 for implementation
+                }
+                if (Animations.size() != 0 && activeanimation <= Animations.size()) {
+                    if (ImGui::Button("Keyframe")) {
+                        Keyframe newkeyframe;
+                        newkeyframe.name = std::string("Keyframe[") + std::to_string(Animations[activeanimation].Content.size()) + std::string("]");
+                        newkeyframe.pos = glm::vec3(0.0f);
+                        newkeyframe.rotation = glm::vec3(0.0f);
+                        newkeyframe.scale = glm::vec3(0.0f);
+                        newkeyframe.tickid = 0;
+                        Animations[activeanimation].Content.push_back(newkeyframe);
+                    }
+                }
+                ImGui::EndMenu();
+            }
+            ImGui::EndMenuBar();
+        }
+        if (Animations.size() != 0 && codemode == 0) {
+            //ANIMATION GUI CODE GOES HERE
+            if (ImGui::BeginCombo("Active Animation", "Active Animation")) {
+                for (int i = 0; i < Animations.size(); i++) {
+                    ImGui::PushID(i);
+                    if (ImGui::Selectable(Animations[i].name.c_str())) {
+                        activeanimation = i;
+                    }
+                    ImGui::PopID();
+                }
+            ImGui::EndCombo();
+            }
+            if (activeanimation != -1 && activeanimation <= Animations.size()) {
+                ImGui::DragInt("Animation Length", &Animations[activeanimation].length, 1.0f, 0, INT_MAX);
+                ImGui::Checkbox("Repeating", &Animations[activeanimation].repeating);
+                ImGui::Checkbox("On Trigger", &Animations[activeanimation].ontrigger);
+                if (ImGui::Button("Delete Animation")) {
+                    Animations.erase(Animations.begin() + activeanimation);
+                    for (int i = 0; i < Objects.size(); i++) {
+                        if (Objects[i].animationid > activeanimation) {
+                            Objects[i].animationid -= 1;
+                        } else if (Objects[i].animationid == activeanimation) {
+                            Objects[i].animated = false;
+                        }
+                    }
+                }
+            }
+            ImGui::NewLine();
+            ImGui::Separator();
+            ImGui::NewLine();
+            if (activeanimation != -1 && activeanimation <= Animations.size()) {
+                if (Animations[activeanimation].Content.size() != 0) {
+                    if (ImGui::BeginCombo("Active Keyframe", "Active Keyframe")) {
+                        for (int i = 0; i < Animations[activeanimation].Content.size(); i++) {
+                            const char* activekeyframename = Animations[activeanimation].Content[i].name.c_str();
+                            ImGui::PushID(i);
+                            if (ImGui::Selectable(activekeyframename)) {
+                                activekeyframe = i;
+                            }
+                            ImGui::PopID();
+                        }
+                        ImGui::EndCombo();
+                    }
+                }
+            }
+            if (activekeyframe != -1 && activekeyframe <= Animations[activeanimation].Content.size()) {
+                Keyframe& currentkeyframe = Animations[activeanimation].Content[activekeyframe];
+                ImGui::InputText("Name", keyframename, sizeof(keyframename));
+                if (ImGui::Button("Rename")) {
+                    currentkeyframe.name = std::string(keyframename);
+                }
+                ImGui::DragFloat3("Position", &currentkeyframe.pos.x);
+                ImGui::DragFloat3("Rotation", &currentkeyframe.rotation.x);
+                ImGui::DragFloat3("Scale", &currentkeyframe.scale.x);
+                ImGui::InputInt("Tick Number (60TPS)", &currentkeyframe.tickid);
+                if (keyframetickid < 0) {
+                    ImGui::TextColored(ImVec4(1.0f, 0.0f, 0.0f, 1.0f), "oops! TickID's must be positive (or 0)! This behaviour may result in a freaking EXPLOSION of the software if you're lucky lol");
+                }
+                ImGui::Checkbox("Is linear", &currentkeyframe.linear);
+                currentkeyframe.smooth = !currentkeyframe.linear;
+                if (ImGui::Button("Delete Keyframe")) {
+                    Animations[activeanimation].Content.erase(Animations[activeanimation].Content.begin() + activekeyframe);
+                    activekeyframe = -1;
+                }
+            }
+        } else if (codemode == 0 && Animations.size() == 0) {
+            ImGui::Text("Add an animation in the menu to get started!");
+        } else if (codemode == 1) {
+            ImGui::Text("HLCode is coming soon!");
+        } else {
+            ImGui::Text("Something went VERY wrong if you're seeing this");
+        }
         ImGui::End();
-    if (ImGui::Begin("IndevLayout2")) {
-        ImGui::Text("Stuff Will be here soon! Might be a file manager or smth idk yet");
-        ImGui::End();
+    }
+    if (launchanimationmanager == true) {
+        if (ImGui::Begin("Animation Manager")) {
+            ImGui::InputText("Name", animname, sizeof(animname));
+            ImGui::InputInt("Length (hours)", &animationhours, 1, 10);
+            ImGui::InputInt("Length (minutes)", &animationminutes, 1, 10);
+            ImGui::InputInt("Length (seconds)", &animationseconds, 1, 10);
+            ImGui::Checkbox("Repeating (infinitely)", &repeatanimation);
+            ImGui::Checkbox("Start from trigger (WIP)", &startontrigger);
+            if (ImGui::Button("Save and Close")) {
+                int allticktime = 0;
+                Animation newanimation;
+                newanimation.name = std::string(animname);
+                allticktime += animationseconds * 60;
+                allticktime += (animationminutes * 60) * 60;
+                allticktime += ((animationhours * 60) * 60) * 60;
+                if (allticktime > 0) {
+                    newanimation.length = allticktime;
+                } else {
+                    newanimation.length = 60;
+                }
+                newanimation.repeating = repeatanimation;
+                newanimation.ontrigger = startontrigger;
+                Animations.push_back(newanimation);
+                launchanimationmanager = false;
+            }
+            if (ImGui::Button("Close")) {
+                launchanimationmanager = false;
+            }
+            ImGui::End();
+        }
     }
     if (glfwGetKey(window, GLFW_KEY_LEFT_CONTROL) == GLFW_PRESS && glfwGetKey(window, GLFW_KEY_C) == GLFW_PRESS) {
         iscopied = true;
